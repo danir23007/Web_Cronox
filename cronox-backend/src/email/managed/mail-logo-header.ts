@@ -4,10 +4,10 @@ import type { MailBlock, MailDocument } from './mail-renderer';
 // Production identity. The archived legacy welcome with a similar name is
 // intentionally NOT excluded: this exception belongs to one specific card.
 export const APPROVED_WELCOME_TEMPLATE_ID = 'cmvf0j8780001l296e24fam0c';
-export const MAIL_LOGO_WHITE = 'https://cronox.es/assets/mail/order-confirmation/logo-dark.png';
-export const MAIL_LOGO_BLACK = 'https://cronox.es/assets/mail/order-confirmation/logo-light.png';
+export const MAIL_LOGO_WHITE = 'https://cronox.es/assets/mail/order-confirmation/logo-white-v2.png';
+export const MAIL_LOGO_BLACK = 'https://cronox.es/assets/mail/order-confirmation/logo-black-v2.png';
 export const NOREPLY_HEADER_PURPOSES = new Set(['CART_ABANDONED', 'PASSWORD_RESET', 'PASSWORD_SETUP_NEW_ACCOUNT', 'PASSWORD_SETUP_EXISTING_ACCOUNT', 'INITIAL_PASSWORD_SETUP', 'NEWSLETTER_ACCESS', 'NEWSLETTER_WELCOME', 'RESTOCK', 'TEST']);
-const officialLogo = (src = '') => [MAIL_LOGO_WHITE, MAIL_LOGO_BLACK].includes(src);
+const officialLogo = (src = '') => /^https:\/\/cronox\.es\/assets\/mail\/order-confirmation\/logo-(?:light|dark|black-v2|white-v2)\.png$/.test(src);
 
 function lightSurface(background: string) {
   const match = background.match(/^#([\da-f]{3}|[\da-f]{6})$/i);

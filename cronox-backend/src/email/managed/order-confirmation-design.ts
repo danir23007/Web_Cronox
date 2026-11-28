@@ -2,8 +2,8 @@ import { parseDocument } from 'htmlparser2';
 import type { MailBlock } from './mail-renderer';
 import { orderProductImageHtml } from './order-product-image';
 
-export const ORDER_LOGO_LIGHT = 'https://cronox.es/assets/mail/order-confirmation/logo-light.png';
-export const ORDER_LOGO_DARK = 'https://cronox.es/assets/mail/order-confirmation/logo-dark.png';
+export const ORDER_LOGO_LIGHT = 'https://cronox.es/assets/mail/order-confirmation/logo-black-v2.png';
+export const ORDER_LOGO_DARK = 'https://cronox.es/assets/mail/order-confirmation/logo-white-v2.png';
 export const ORDER_TAX_LABEL = 'Impuestos (ya incluidos)';
 export const orderCircle = (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 5 ? value : 1;
 export const orderPublicationKey = (circle: number) => `ORDER_CONFIRMATION:CIRCLE_${orderCircle(circle)}`;
@@ -23,12 +23,12 @@ export const ORDER_CONFIRMATION_CSS = `
  .order-logo-light{display:none!important;max-height:0!important;overflow:hidden!important;}
  .order-logo-dark{display:block!important;max-height:none!important;overflow:visible!important;}
  .order-tax-row td,.order-tax-row div,.order-tax-row strong{color:#b8b8b8!important;font-weight:400!important;}
- ${[1, 2, 3, 4, 5].map(n => `.order-circle-${n}{background-image:url("${orderRingsUrl(n, 'dark')}")!important;}`).join('')}
+ ${[1, 2, 3, 4, 5].map(n => `.order-circle-${n}{background-image:url("${orderRingsUrl(n, 'dark')}"),linear-gradient(#1b1b1b,#1b1b1b)!important;}`).join('')}
 }`;
 
 export function orderLogoHtml() {
-  // The default PNG contains its own light canvas, so forced dark clients that
-  // ignore the media query retain a legible logo. No SVG/WebP or CSS filter.
+  // Complementary transparent PNGs. The final shared brand pass protects the
+  // existing surface against automatic inversion without painting the logo.
   return `<img class="order-logo-light" src="${ORDER_LOGO_LIGHT}" alt="CRONOX" width="140" style="display:block;width:140px;max-width:100%;height:auto;border:0;"><img class="order-logo-dark" src="${ORDER_LOGO_DARK}" alt="CRONOX" width="140" style="display:none;max-height:0;overflow:hidden;mso-hide:all;width:140px;max-width:100%;height:auto;border:0;">`;
 }
 

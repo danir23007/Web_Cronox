@@ -15,15 +15,23 @@ import { mutedTaxColor, prepareOrderConfirmationDocument, prepareOrderConfirmati
 const legacy = readFileSync(join(__dirname, '../templates/order-confirmation.hbs'), 'utf8');
 const sample = { ...mailPreviewData('ORDER_CONFIRMATION'), circleLevel: 1 };
 describe('confirmation presentation without changing financial or publication data', () => {
-  it('exports email PNGs with the official aspect ratio and an opaque light fallback canvas', async () => {
+  it('exports transparent email PNGs with the exact official alpha and aspect ratio', async () => {
     const folder = join(__dirname, '../../../../cronox-front/assets/mail/order-confirmation');
     for (const file of ['logo-light.png', 'logo-dark.png']) {
       const metadata = await sharp(join(folder, file)).metadata();
       expect(metadata.format).toBe('png'); expect(metadata.width).toBe(522); expect(metadata.height).toBe(135);
     }
     const { data, info } = await sharp(join(folder, 'logo-light.png')).raw().toBuffer({ resolveWithObject: true });
-    expect(info.channels).toBe(3);
-    expect([...data.subarray(0, 3)]).toEqual([247, 247, 245]);
+    expect(info.channels).toBe(4);
+    expect(data[3]).toBe(0);
+    const original = await sharp(join(folder, '../../logo-topbar.webp')).trim({ background: '#00000000', threshold: 1 }).extractChannel('alpha').raw().toBuffer();
+    for (const [name, rgb] of [['logo-black-v2.png', 0], ['logo-white-v2.png', 255]] as const) {
+      const pixels = await sharp(join(folder, name)).ensureAlpha().raw().toBuffer();
+      expect(Buffer.from(pixels.filter((_v, i) => i % 4 === 3))).toEqual(original);
+      for (let i = 0; i < pixels.length; i += 4) if (pixels[i + 3]) {
+        if (pixels[i] !== rgb || pixels[i + 1] !== rgb || pixels[i + 2] !== rgb) throw Error('NON_MONOCHROME_PIXEL');
+      }
+    }
   });
   it('projects existing blocks and HTML without changing custom content or stored objects', () => {
     const raw = { purpose: 'ORDER_CONFIRMATION', subject: 'Mi asunto', document: { blocks: [{ type: 'html', html: legacy.replace('Gracias por visitar Cronox', 'Mi agradecimiento personalizado') }] } };

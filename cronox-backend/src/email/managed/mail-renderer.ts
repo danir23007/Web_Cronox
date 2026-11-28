@@ -1,4 +1,5 @@
 import { cartItemsHtml } from './cart-abandoned-design';
+import { withMailBrandContrast } from '../mail-brand-contrast';
 import { requireWelcomeCode } from './welcome-code';
 import { BadRequestException } from '@nestjs/common';
 import Handlebars from 'handlebars';
@@ -493,7 +494,8 @@ export function renderMail(
   if (purpose === 'ORDER_CONFIRMATION') content = orderCanvas(content, orderCircle(doc.orderCircle));
   const bodyCanvas = lightOnly && doc.page!.canvas === 'body';
   const html = `<!doctype html><html lang="es"${lightOnly && !bodyCanvas ? ` style="margin:0;padding:0;background-color:${pageBackground};"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${lightOnly ? LIGHT_ONLY_HEAD : purpose === 'ORDER_CONFIRMATION' ? '<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">' : ''}<style>${lightOnly && !bodyCanvas ? lightPageCss(pageBackground) : ''}${MAIL_RESPONSIVE_CSS}${purpose === 'ORDER_CONFIRMATION' ? ORDER_CONFIRMATION_CSS : ''}</style></head><body${bodyCanvas ? bodyCanvasAttributes(pageBackground) : lightOnly ? lightPageAttributes(pageBackground) : ''} style="${bodyCanvas ? bodyCanvasStyle(pageBackground) : lightOnly ? lightPageStyle(pageBackground, '#080808') : `margin:0;background:${pageBackground};color:${imported ? '#080808' : '#eeeeee'};`}">${imported && !header ? '' : `<div style="display:none;max-height:0;overflow:hidden;">${header}</div>`}${content}</body></html>`;
-  if (purpose === 'NEWSLETTER_WELCOME' && Buffer.byteLength(html, 'utf8') >= 80 * 1024)
+  const brandedHtml = withMailBrandContrast(html);
+  if (purpose === 'NEWSLETTER_WELCOME' && Buffer.byteLength(brandedHtml, 'utf8') >= 80 * 1024)
     throw new BadRequestException('WELCOME_HTML_SIZE_LIMIT: el HTML final debe ser inferior a 80 KB.');
   let text = sanitizeHtml(
     (imported ? body.replace(/<img\b[^>]*alt="([^"]*)"[^>]*>/gi, '$1') : body)
@@ -511,7 +513,7 @@ export function renderMail(
     text = plain(parsed.children);
   }
   return {
-    html,
+    html: brandedHtml,
     text,
     subject: compile(subject)
       .replace(/[\r\n]/g, ' ')

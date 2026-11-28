@@ -9,9 +9,10 @@ async function main() {
   for (const icon of ['instagram', 'tiktok', 'youtube']) {
     const source = fs.readFileSync(path.join(root, 'icons', icon + '.svg'), 'utf8');
     for (const theme of ['light', 'dark']) {
-      const fill = theme === 'light' ? '#111111' : '#eeeeee';
+      const fill = theme === 'light' ? '#000000' : '#ffffff';
       const svg = source.replace(/#ffffff|#fff\b/gi, fill);
       await sharp(Buffer.from(svg)).resize(60, 60, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toFile(path.join(output, `${icon}-${theme}.png`));
+      fs.copyFileSync(path.join(output, `${icon}-${theme}.png`), path.join(output, `${icon}-${theme === 'light' ? 'black' : 'white'}-v2.png`));
     }
   }
   // Raster PNG basket: email clients do not need SVG, icon fonts or emoji.

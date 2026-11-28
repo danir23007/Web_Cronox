@@ -8,12 +8,29 @@ const out = path.join(root, 'cronox-front/assets/mail/order-confirmation');
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   const source = path.join(root, 'cronox-front/assets/logo-topbar.webp');
-  // Separate pipelines: Sharp flattens before negating within one pipeline,
-  // which would invert the protective light canvas as well as the artwork.
+  // Preserve the exact original silhouette/alpha. WEBP RGB compression must
+  // not introduce grey/coloured fringes into the monochrome email variants.
   const cropped = await sharp(source).trim({ background: '#00000000', threshold: 1 }).png().toBuffer();
-  const black = await sharp(cropped).negate({ alpha: false }).png().toBuffer();
-  await sharp(black).flatten({ background: '#f7f7f5' }).png().toFile(path.join(out, 'logo-light.png'));
-  await sharp(cropped).png().toFile(path.join(out, 'logo-dark.png'));
+  const { width, height } = await sharp(cropped).metadata();
+  const alpha = await sharp(cropped).extractChannel('alpha').raw().toBuffer();
+  const mono = color => sharp({ create: { width, height, channels: 3, background: color } })
+    .joinChannel(alpha, { raw: { width, height, channels: 1 } }).png().toBuffer();
+  const black = await mono('#000000'), white = await mono('#ffffff');
+  await sharp(black).png().toFile(path.join(out, 'logo-light.png'));
+  await sharp(white).png().toFile(path.join(out, 'logo-dark.png'));
+  await sharp(black).png().toFile(path.join(out, 'logo-black-v2.png'));
+  await sharp(white).png().toFile(path.join(out, 'logo-white-v2.png'));
+  // The approved welcome uses a distinct original crop: keep its 522 x 132
+  // geometry rather than substituting the topbar's 522 x 135 crop.
+  const welcome = path.join(root, 'cronox-front/assets/mail/welcome');
+  const welcomeSource = path.join(welcome, 'logo-cronox.png');
+  const wm = await sharp(welcomeSource).metadata();
+  const wa = await sharp(welcomeSource).extractChannel('alpha').raw().toBuffer();
+  for (const [name, color] of [['black', '#000000'], ['white', '#ffffff']]) {
+    await sharp({ create: { width: wm.width, height: wm.height, channels: 3, background: color } })
+      .joinChannel(wa, { raw: { width: wm.width, height: wm.height, channels: 1 } }).png()
+      .toFile(path.join(welcome, `logo-${name}-v2.png`));
+  }
   // Same centre and evenly spaced radii in every version. Raster PNGs also
   // work in mail clients which cannot display inline SVG. No content baked in.
   for (const theme of ['light', 'dark']) for (let selected = 1; selected <= 5; selected++) {

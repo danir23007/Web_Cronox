@@ -22,6 +22,11 @@ const manifest = JSON.parse(
 const approvedImageChanges = new Set([
   // Approved basket icon for abandoned-basket mail, generated as email-safe PNG.
   'cronox-front/assets/mail/global-footer/basket-dark.png',
+  // Exact original artwork exported for the authorized mail contrast repair.
+  ...['instagram', 'tiktok', 'youtube'].flatMap(icon => ['light', 'dark', 'black-v2', 'white-v2'].map(theme =>
+    `cronox-front/assets/mail/global-footer/${icon}-${theme}.png`)),
+  ...['order-confirmation', 'welcome'].flatMap(folder => ['black', 'white'].map(theme =>
+    `cronox-front/assets/mail/${folder}/logo-${theme}-v2.png`)),
   'cronox-front/assets/CRONOX-preloader.webp',
   // Responsive derivatives requested by the performance review; original retained.
   'cronox-front/assets/CRONOX-preloader-320.webp',

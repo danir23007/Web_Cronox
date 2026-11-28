@@ -56,8 +56,8 @@ describe('approved welcome imported HTML email', () => {
     expect(effectiveMailHtml(unsafeBackground)).not.toContain('position:fixed');
     expect(effectiveMailHtml('<p>Normal</p>')).not.toContain('content="light only"');
     const normal = { ...reopened, page: { width: 600, background: '#aaa9a6' } };
-    expect(renderMail(normal, WELCOME_SUBJECT, '', 'NEWSLETTER_WELCOME').html).not.toContain('content="light only"');
-    expect(renderMail({ blocks: [{ type: 'text', text: 'Normal' }] }, 'Subject').html).not.toContain('content="light only"');
+    expect(renderMail(normal, WELCOME_SUBJECT, '', 'NEWSLETTER_WELCOME').html).toContain('content="light only" data-cronox-brand-color-policy="v2"');
+    expect(renderMail({ blocks: [{ type: 'text', text: 'Normal' }] }, 'Subject').html).toContain('content="light only" data-cronox-brand-color-policy="v2"');
     expect(() => renderMail({ ...reopened, page: { ...reopened.page, colorScheme: 'light;position:fixed' } }, WELCOME_SUBJECT)).toThrow(/color/);
     for (const approved of [true, false]) {
       const fallback = renderMail(welcomeDocument(approved), WELCOME_SUBJECT, '', 'NEWSLETTER_WELCOME');
@@ -124,11 +124,11 @@ describe('approved welcome imported HTML email', () => {
     const images = [...result.html.matchAll(/(?:src|background)="([^"]+)"/g)].map(match => match[1]);
     expect(images).toHaveLength(6);
     for (const url of images) { expect(url).toMatch(/^https:\/\//); expect(new URL(url).search).toBe(''); }
-    expect(result.html).not.toContain('assets/');
+    expect(images.filter(url => url.includes('/assets/')).every(url => url.startsWith('https://cronox.es/assets/mail/'))).toBe(true);
     expect(result.html).toContain('href="https://www.instagram.com/cronox.es/"');
     expect(result.html).toContain('href="mailto:support@cronox.es"');
     const white = require('../../../../cronox-front/assets/mail/welcome/manifest.json');
-    expect(result.html).toContain(white.assets['instagram-blanco.png'].url);
+    expect(result.html).toContain('https://cronox.es/assets/mail/global-footer/instagram-white-v2.png');
     expect(result.html).not.toContain(white.assets['instagram.png'].url);
     expect(result.html).toContain(white.derivatives['fondo-cortinas-email.jpg'].url);
     expect(result.html).not.toContain(white.assets['fondo-cortinas.png'].url);

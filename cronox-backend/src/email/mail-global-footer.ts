@@ -1,11 +1,12 @@
 import { parseDocument } from 'htmlparser2';
+import { withMailBrandContrast } from './mail-brand-contrast';
 import Handlebars from 'handlebars';
 import { MAIL_LOGO_BLACK, MAIL_LOGO_WHITE } from './managed/mail-logo-header';
 
 export const COMMERCIAL_MAIL_PURPOSES = new Set(['CART_ABANDONED', 'CIRCLE_PROMOTION', 'NEWSLETTER_WELCOME', 'RESTOCK',
   'LAUNCH', 'CAMPAIGN', 'NEWSLETTER_CONFIRMATION', 'FIRST_ORDER_DISCOUNT', 'PRE_REGISTRATION_CONFIRMATION']);
 export const FOOTER_TEXT_START = '\n\nCRONOX · Contacto y preferencias\n';
-export const GLOBAL_FOOTER_CSS = '@media(prefers-color-scheme:dark){.cronox-global-footer,.cronox-global-footer td{background-color:#151519!important;color:#eeeeee!important}.cronox-global-footer a{color:#eeeeee!important}.cronox-footer-light{display:none!important;max-height:0!important;overflow:hidden!important}.cronox-footer-dark{display:block!important;max-height:none!important;overflow:visible!important}.cronox-footer-rule{border-color:#505057!important}}';
+export const GLOBAL_FOOTER_CSS = '@media(prefers-color-scheme:dark){.cronox-global-footer,.cronox-global-footer td{background-color:#151519!important;background-image:linear-gradient(#151519,#151519)!important;color:#eeeeee!important}.cronox-global-footer a{color:#eeeeee!important}.cronox-footer-light{display:none!important;max-height:0!important;overflow:hidden!important}.cronox-footer-dark{display:block!important;max-height:none!important;overflow:visible!important}.cronox-footer-rule{border-color:#505057!important}}';
 type Socials = { instagramUrl?: string; tiktokUrl?: string; youtubeUrl?: string };
 type Context = { purpose?: string | null; preferenceUrl: string; socials?: Socials; now?: Date; assetOrigin?: string };
 const escape = (value: unknown) => Handlebars.escapeExpression(String(value ?? ''));
@@ -70,7 +71,7 @@ function surface(html: string) {
   const tree = parseDocument(html); let background = '#111111'; let found = false; let lockedLight = false;
   const color = (node: any) => /(?:^|;)\s*background(?:-color)?:\s*(#[\da-f]{6}|#[\da-f]{3})(?:;|$)/i.exec(node.attribs?.style || '')?.[1] || node.attribs?.bgcolor;
   const visit = (node: any) => {
-    if (node.name === 'meta' && node.attribs?.name === 'color-scheme' && node.attribs.content === 'light only') lockedLight = true;
+    if (node.name === 'meta' && node.attribs?.name === 'color-scheme' && node.attribs.content === 'light only' && node.attribs['data-cronox-brand-color-policy'] !== 'v2') lockedLight = true;
     const value = color(node);
     if (value && /^#[\da-f]{3}(?:[\da-f]{3})?$/i.test(value) && (!found || classes(node).some(c => ['order-circle-canvas', 'welcome-backdrop'].includes(c)))) {
       background = value; found = true;
@@ -126,6 +127,6 @@ export function composeGlobalMailFooter(html: string, text: string, context: Con
   text = text.replace(/\n*Recibes esta comunicación por tu suscripción a CRONOX\. Darme de baja: [^\s]+\s*$/, '');
   text = text.replace(/^(?:Darme de baja|Dejar de recibir comunicaciones comerciales) \(https:\/\/[^\s)]*\/mailbox-unsubscribe\/[^\s)]+\)[^\S\r\n]*$/gm, '');
   text = text.replace(/\n+(?:CRONOX(?: · cronox\.es)?|© \d{4} CRONOX\.?(?: Todos los derechos reservados\.?)?)\s*$/, '');
-  return { html, text: text.trimEnd() + FOOTER_TEXT_START + social.map(s => `${s.name}${s.url ? ': ' + s.url : ''}\n`).join('') +
+  return { html: withMailBrandContrast(html), text: text.trimEnd() + FOOTER_TEXT_START + social.map(s => `${s.name}${s.url ? ': ' + s.url : ''}\n`).join('') +
     `Si tienes cualquier problema o duda, escríbenos: support@cronox.es\n© ${year} CRONOX. Todos los derechos reservados\n${label}: ${context.preferenceUrl}` };
 }
