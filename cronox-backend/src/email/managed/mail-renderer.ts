@@ -209,13 +209,15 @@ export function effectiveMailHtml(html: string, placeholders = false) {
   const root = parsed.children.find(node => node.type === 'tag' && node.name === 'html');
   const head = root && 'children' in root ? root.children.find(node => node.type === 'tag' && node.name === 'head') : undefined;
   const lightOnly = !!(head && 'children' in head && head.children.some(node =>
-    node.type === 'tag' && node.name === 'meta' && node.attribs.name === 'color-scheme' && node.attribs.content === 'light only'));
+    node.type === 'tag' && node.name === 'meta' && node.attribs.name === 'color-scheme' && node.attribs.content === 'light only' &&
+      node.attribs['data-cronox-brand-color-policy'] !== 'v2'));
   const body = root && 'children' in root ? root.children.find(node => node.type === 'tag' && node.name === 'body') : undefined;
   const bodyCanvas = lightOnly && !!(body && 'attribs' in body &&
     /(?:^|\s)mail-body-canvas(?:\s|$)/.test(body.attribs.class || ''));
   // Read only a validated color from our shell; never copy source CSS/attrs.
   const background = color(body && 'attribs' in body ? body.attribs.bgcolor : undefined, '#111111');
-  return `<!doctype html><html lang="es"${lightOnly && !bodyCanvas ? ` style="margin:0;padding:0;background-color:${background};"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${lightOnly ? LIGHT_ONLY_HEAD : ''}<style>${lightOnly && !bodyCanvas ? lightPageCss(background) : ''}${MAIL_RESPONSIVE_CSS}</style></head><body${bodyCanvas ? bodyCanvasAttributes(background) : lightOnly ? lightPageAttributes(background) : ''} style="${bodyCanvas ? bodyCanvasStyle(background) : lightOnly ? lightPageStyle(background, '#080808') : 'margin:0;background:#111111;color:#eeeeee;'}">${cleanMailHtml(html, placeholders)}</body></html>`;
+  const effective = `<!doctype html><html lang="es"${lightOnly && !bodyCanvas ? ` style="margin:0;padding:0;background-color:${background};"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${lightOnly ? LIGHT_ONLY_HEAD : ''}<style>${lightOnly && !bodyCanvas ? lightPageCss(background) : ''}${MAIL_RESPONSIVE_CSS}</style></head><body${bodyCanvas ? bodyCanvasAttributes(background) : lightOnly ? lightPageAttributes(background) : ''} style="${bodyCanvas ? bodyCanvasStyle(background) : lightOnly ? lightPageStyle(background, '#080808') : 'margin:0;background:#111111;color:#eeeeee;'}">${cleanMailHtml(html, placeholders)}</body></html>`;
+  return withMailBrandContrast(effective);
 }
 
 function validateExpressions(source: string, purpose?: string | null) {

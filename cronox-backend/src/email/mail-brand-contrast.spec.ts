@@ -2,6 +2,7 @@ import { JSDOM } from 'jsdom';
 import { brandDocument, withMailBrandContrast, BRAND_BLACK, BRAND_WHITE } from './mail-brand-contrast';
 import sharp from 'sharp';
 import { join } from 'node:path';
+import { renderMail, effectiveMailHtml } from './managed/mail-renderer';
 
 describe('shared final email brand contrast', () => {
   it.each(['#ffffff', '#111111'].flatMap(header => ['#ffffff', '#111111'].map(footer => [header, footer])))
@@ -39,6 +40,14 @@ describe('shared final email brand contrast', () => {
     expect(result).toContain('@media(prefers-color-scheme:dark)');
     expect(result).toContain('[data-ogsc] .order-logo-dark,[data-ogsb] .order-logo-dark{display:block!important}');
     expect(withMailBrandContrast(result)).toBe(result);
+  });
+  it('keeps automatic palette protection distinct from the editor light-only page setting', () => {
+    const rendered = renderMail({ blocks: [{ type: 'text', text: 'Contenido original' }] }, 'Asunto');
+    const effective = effectiveMailHtml(rendered.html);
+    expect(effective).toContain('data-cronox-brand-color-policy="v2"');
+    expect(effective).not.toContain('class="mail-html-page"');
+    expect(effective).toContain('margin:0;background:#111111;color:#eeeeee;');
+    expect(effective).toContain('Contenido original');
   });
   it('exports social variants as transparent, pure black and white PNGs', async () => {
     for (const icon of ['instagram', 'tiktok', 'youtube']) for (const [theme, rgb] of [['black', 0], ['white', 255]] as const) {

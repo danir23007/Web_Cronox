@@ -54,7 +54,7 @@ describe('approved welcome imported HTML email', () => {
     const unsafeBackground = unsafeHead.replace('<body>', '<body bgcolor="#aaa9a6;position:fixed" style="background-color:#ffffff;padding:16px">');
     expect(effectiveMailHtml(unsafeBackground)).toContain('<body class="mail-html-page" bgcolor="#111111"');
     expect(effectiveMailHtml(unsafeBackground)).not.toContain('position:fixed');
-    expect(effectiveMailHtml('<p>Normal</p>')).not.toContain('content="light only"');
+    expect(effectiveMailHtml('<p>Normal</p>')).toContain('content="light only" data-cronox-brand-color-policy="v2"');
     const normal = { ...reopened, page: { width: 600, background: '#aaa9a6' } };
     expect(renderMail(normal, WELCOME_SUBJECT, '', 'NEWSLETTER_WELCOME').html).toContain('content="light only" data-cronox-brand-color-policy="v2"');
     expect(renderMail({ blocks: [{ type: 'text', text: 'Normal' }] }, 'Subject').html).toContain('content="light only" data-cronox-brand-color-policy="v2"');
