@@ -43,26 +43,12 @@
     .btn-primary { background: linear-gradient(135deg, #7b3fe4, #6130c5); border: none; color: #fff; padding: 10px 16px; border-radius: 10px; cursor: pointer; font-weight: 600; letter-spacing: 0.3px; }
     .btn-primary:hover { background: linear-gradient(135deg, #8c52f5, #6d3ad7); }
     .btn-ghost { background: transparent; border: 1px solid #2e2e35; color: #fff; padding: 10px 16px; border-radius: 10px; cursor: pointer; font-weight: 600; }
-    .profile-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
-    .profile-table th, .profile-table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #1f1f24; }
-    .profile-table th { color: #b5b7bd; font-weight: 600; }
-    .profile-table td { color: #e6e7eb; }
-    .profile-table tr:last-child td { border-bottom: none; }
-    .profile-table td[data-label="Seguimiento"] { overflow-wrap:anywhere; }
-    .profile-table td[data-label="Seguimiento"] a { display:inline-block; min-height:44px; box-sizing:border-box; padding:10px 0; color:inherit; text-underline-offset:3px; }
-    .profile-table a:focus-visible { outline:2px solid #fff; outline-offset:3px; }
-    @media (max-width:640px) {
-      .profile-table thead { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-      .profile-table, .profile-table tbody, .profile-table tr { display:block; width:100%; }
-      .profile-table tr { padding:10px 0; border-bottom:1px solid #34343b; }
-      .profile-table td { display:block; padding:7px 0; border:0; }
-      .profile-table td::before { content:attr(data-label); display:block; color:#b5b7bd; font-weight:600; margin-bottom:4px; }
-    }
     .profile-fallback { color: #a9abb1; margin: 8px 0 0; }
     #profileMessage { margin-bottom: 16px; padding: 12px 14px; border-radius: 10px; background: #111118; border: 1px solid #1f1f24; color: #e5e7eb; }
     #profileMessage.is-error { border-color: #ff5f5f; color: #ffd9d9; }
     #profileMessage.is-success { border-color: #4ade80; color: #e6ffed; }
   </style>
+  <link rel="stylesheet" href="assets/profile-orders.css?v=1">
   <link rel="stylesheet" href="assets/metacrilatos-profile.css?v=8">
   <link rel="icon" type="image/png" href="/favicon.png?v=4">
   <link rel="shortcut icon" type="image/png" href="/favicon.png?v=4">
@@ -157,21 +143,8 @@
       <section class="profile-section is-active" data-profile-section="orders" aria-labelledby="orders-title">
         <div class="profile-card">
           <h2 id="orders-title">Historial de pedidos</h2>
-          <div class="table-wrapper">
-            <table class="profile-table" aria-describedby="orders-title">
-              <thead>
-                <tr>
-                  <th scope="col">Pedido</th>
-                  <th scope="col">Fecha</th>
-                  <th scope="col">Estado</th>
-                  <th scope="col">Seguimiento</th>
-                  <th scope="col">Total</th>
-                </tr>
-              </thead>
-              <tbody id="ordersBody"></tbody>
-            </table>
-            <p id="ordersEmpty" class="profile-fallback" hidden>No tienes pedidos todavía.</p>
-          </div>
+          <div id="ordersBody" class="account-orders" role="list" aria-label="Tus pedidos"></div>
+          <p id="ordersEmpty" class="profile-fallback" hidden>No tienes pedidos todavía.</p>
         </div>
         <div class="profile-back-wrapper">
           <button type="button" class="profile-back-link" data-profile-back="store">Volver a la tienda</button>
@@ -525,7 +498,7 @@
   <script src="assets/metacrilatos.js?v=9" defer></script>
   <script src="assets/accreditation-designs.js?v=2" defer></script>
   <script src="assets/metacrilatos-presentation.js?v=3" defer></script>
-  <script src="assets/profile.js?v=39" defer></script>
+  <script src="assets/profile.js?v=40" defer></script>
   <script src="assets/metacrilatos-profile.js?v=34" defer></script>
 
   <style>

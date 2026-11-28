@@ -153,7 +153,7 @@ describe('Correos order tracking presentation', () => {
   );
 
   it('renders customer pending, cancelled, refunded, local and delivered orders coherently with an enduring public link', async () => {
-    const dom = new JSDOM('<table><tbody id="ordersBody"></tbody></table><p id="ordersEmpty"></p>', { runScripts: 'outside-only', url: 'https://fixture.test/profile.html' });
+    const dom = new JSDOM('<div id="ordersBody"></div><p id="ordersEmpty"></p>', { runScripts: 'outside-only', url: 'https://fixture.test/profile.html' });
     const win = dom.window as any;
     win.CRONOX_SECURITY = { externalHttpUrl: (value: string) => /^https?:\/\//.test(value || '') ? value : '' };
     win.CRONOX_API = {
@@ -171,14 +171,14 @@ describe('Correos order tracking presentation', () => {
     try {
       win.eval(read('assets/profile.js'));
       await flush();
-      const rows = [...win.document.querySelectorAll('#ordersBody tr')] as HTMLElement[];
-      expect(rows).toHaveLength(7);
-      expect(rows[0].querySelector('[data-label="Seguimiento"]')?.textContent).toBe('Pendiente de enviar');
+      expect(win.document.querySelectorAll('#ordersBody .account-order')).toHaveLength(7);
+      const rows = [1,2,3,4,5,6,7].map(id => win.document.getElementById(`order-toggle-${id}`).closest('article'));
+      expect(rows[0].querySelector('[data-label="Seguimiento"] .order-field-value')?.textContent).toBe('Pendiente de enviar');
       expect(rows[1].textContent).toContain('Pedido cancelado');
       expect(rows[2].textContent).toContain('Pedido reembolsado');
       expect(rows[3].textContent).toContain('Recogida local');
       expect(rows[4].textContent).toContain('Sin envío');
-      expect(rows[5].querySelector('[data-label="Pedido"]')?.textContent).toBe('#6');
+      expect(rows[5].querySelector('[data-label="Pedido"] .order-field-value')?.textContent).toBe('#6');
       expect(rows[5].querySelector('a')?.textContent).toBe('Ver seguimiento');
       expect(rows[5].querySelector('a')?.href).toBe(publicUrl);
       expect(rows[6].textContent).toContain('Enviado; seguimiento no disponible');

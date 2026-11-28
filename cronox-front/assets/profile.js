@@ -304,6 +304,7 @@
     const map = {
       PENDING: 'Pendiente',
       PAID: 'Pagado',
+      DISPUTED: 'Pago en revisión',
       PROCESSING: 'En preparación',
       SHIPPED: 'Enviado',
       DELIVERED: 'Entregado',
@@ -416,6 +417,39 @@
     return normalized;
   };
 
+  const orderTrackingLabel = (order) => {
+    if (order.status === 'CANCELLED') return 'Pedido cancelado';
+    if (order.status === 'REFUNDED') return 'Pedido reembolsado';
+    if (['RETURNED', 'INCIDENT'].includes(order.trackingCategory)) return order.trackingState || (order.trackingCategory === 'RETURNED' ? 'Devuelto' : 'Incidencia en el envío');
+    if (order.status === 'DELIVERED' || order.deliveredAt || order.trackingCategory === 'DELIVERED') return 'Entregado';
+    if (order.trackingState) return String(order.trackingState);
+    const categories = { ADMITTED: 'Admitido por el transportista', OUT_FOR_DELIVERY: 'En reparto', IN_TRANSIT: 'En tránsito', DELAYED: 'Envío demorado' };
+    if (categories[order.trackingCategory]) return categories[order.trackingCategory];
+    if (['LOCAL_PICKUP', 'PICKUP'].includes(order.shippingMethodCode)) return 'Recogida local';
+    if (order.shippingRequired === false) return 'Sin envío';
+    if (order.status === 'SHIPPED' || order.shippedAt) return order.trackingNumber || order.trackingUrl ? 'Enviado' : 'Enviado; seguimiento no disponible';
+    if (order.status === 'DISPUTED') return 'Pago en revisión';
+    if (order.status === 'PENDING') return 'Pendiente de pago';
+    return order.trackingNumber ? 'Pendiente de entregar al transportista' : 'Pendiente de enviar';
+  };
+  const orderMoney = (amount, currency = 'EUR') => {
+    if (amount == null || !Number.isFinite(Number(amount))) return '—';
+    try { return new Intl.NumberFormat('es-ES', { style: 'currency', currency, minimumFractionDigits: 2 }).format(Number(amount)); }
+    catch { return Number(amount).toFixed(2) + ' ' + currency; }
+  };
+  const orderProducts = (order) => (order.items || []).map(item => {
+    const image = safeProductImage(item.imageUrl);
+    return `<li class="order-product"><img src="${escapeHtml(image)}" alt="${escapeHtml(item.name || item.title)}" width="72" height="88" loading="lazy" decoding="async">
+      <div><strong class="order-product-name">${escapeHtml(item.name || item.title || 'Producto')}</strong>
+      <p class="order-product-meta">${[item.size && 'Talla: ' + item.size, item.color && 'Color: ' + item.color].filter(Boolean).map(escapeHtml).join(' · ')}</p>
+      <p class="order-product-meta">Unidades: ${escapeHtml(item.quantity)} · Precio unitario: ${escapeHtml(orderMoney(item.unitPrice, order.currency))}</p></div>
+      <div class="order-product-line"><span>Total de línea</span>${escapeHtml(orderMoney(item.lineTotal, order.currency))}</div></li>`;
+  }).join('') || '<li>Este pedido no conserva información de los productos.</li>';
+  const orderFinancials = (order) => {
+    const row = (label, value, className = '') => `<div${className ? ` class="${className}"` : ''}><dt>${label}</dt><dd>${escapeHtml(orderMoney(value, order.currency))}</dd></div>`;
+    const taxes = order.taxesIncluded === true ? 'Impuestos (ya incluidos)' : order.taxesIncluded === false ? 'Impuestos (añadidos)' : 'Impuestos (tratamiento no registrado)';
+    return `<dl class="order-financials">${row('Subtotal', order.subtotal)}${order.discountCents > 0 ? row('Descuentos', -order.discountCents / 100) : ''}${row('Envío', order.shippingCostCents == null ? null : order.shippingCostCents / 100)}${row(taxes, order.taxAmount)}${row(['PENDING', 'CANCELLED'].includes(order.status) ? 'Total del pedido' : 'Total de la compra', order.total, 'order-grand-total')}</dl>`;
+  };
   const renderOrders = (orders) => {
     if (!ordersBody || !ordersEmpty) return;
     ordersBody.innerHTML = '';
@@ -426,7 +460,7 @@
     }
 
     ordersEmpty.hidden = true;
-    orders.forEach((order) => {
+    [...orders].sort((a, b) => (new Date(b.purchasedAt || b.createdAt).getTime() || 0) - (new Date(a.purchasedAt || a.createdAt).getTime() || 0) || Number(b.id) - Number(a.id)).forEach((order) => {
       const trackingBits = [];
       let trackingUrl = safeExternalUrl(order.trackingUrl);
       if (trackingUrl && /^correos$/i.test(String(order.shippingCarrier || '').trim())) {
@@ -438,8 +472,7 @@
       const orderId = escapeHtml(order.id);
       const createdAt = escapeHtml(formatDate(order.purchasedAt || order.createdAt));
       const orderStatus = escapeHtml(statusLabel(order.status)) + (order.excludedFromStatistics ? '<br><strong>Excluida de estadísticas</strong>' : '');
-      const total = escapeHtml(order.total ?? '');
-      const currency = escapeHtml(order.currency || '');
+      const total = escapeHtml(orderMoney(order.total, order.currency));
       if (order.trackingState) trackingBits.push(`Estado del envío: ${escapeHtml(order.trackingState)}`);
       if (order.shippingCarrier) {
         trackingBits.push(`Transportista: ${escapeHtml(order.shippingCarrier)}`);
@@ -460,19 +493,11 @@
       }
       if (order.trackingAdmissionLocalAt) trackingBits.push(`Admisión (hora local de Correos): ${escapeHtml(order.trackingAdmissionLocalAt)}`);
       if (order.trackingDeliveryLocalAt) trackingBits.push(`Entrega (hora local de Correos): ${escapeHtml(order.trackingDeliveryLocalAt)}`);
-      if (order.trackingNumber && ['PAID', 'PROCESSING'].includes(order.status) && /^correos$/i.test(order.shippingCarrier || '')) {
+      if (order.trackingNumber && !order.trackingState && !order.trackingCategory && ['PAID', 'PROCESSING'].includes(order.status) && /^correos$/i.test(order.shippingCarrier || '')) {
         trackingBits.unshift('Pendiente de entregar a Correos');
       }
       if (!order.trackingNumber) {
-        const method = String(order.shippingMethodCode || '').toUpperCase();
-        const fallback = order.status === 'CANCELLED' ? 'Pedido cancelado'
-          : order.status === 'REFUNDED' ? 'Pedido reembolsado'
-          : ['LOCAL_PICKUP', 'PICKUP'].includes(method) ? 'Recogida local'
-          : order.shippingRequired === false ? 'Sin envío'
-          : order.status === 'DELIVERED' ? 'Entregado; sin número de seguimiento'
-          : order.status === 'SHIPPED' ? 'Enviado; seguimiento no disponible'
-          : 'Pendiente de enviar';
-        trackingBits.unshift(escapeHtml(fallback));
+        trackingBits.unshift(escapeHtml(orderTrackingLabel(order)));
       }
 
       if(order.purchaseUnits)trackingBits.push(escapeHtml('Compradas '+order.purchaseUnits.bought+' · Devueltas '+order.purchaseUnits.returned+' · Conservadas '+order.purchaseUnits.held));
@@ -480,14 +505,35 @@
         trackingBits.push(escapeHtml((operation.kind==='RETURN'?'Devolución':'Cambio de talla')+' · '+formatDate(operation.occurredAt)+' · '+(operation.refundCents/100).toLocaleString('es-ES',{style:'currency',currency:'EUR'})));
         for(const unit of operation.units||[])trackingBits.push(escapeHtml(unit.name+' · '+(operation.kind==='RETURN'?'Devuelta 1 unidad de talla '+(unit.fromSize||'sin datos'):(unit.fromSize||'sin datos')+' → '+unit.toSize)));
       }
-      const tr = document.createElement('tr');
+      const tr = document.createElement('article');
+      tr.className = 'account-order';
+      tr.setAttribute('role', 'listitem');
+      const address = order.shippingAddress || {};
+      const addressLines = [address.name, address.line1, address.line2, [address.postalCode, address.city].filter(Boolean).join(' '), address.state, address.country, address.phone].filter(Boolean);
       tr.innerHTML = `
-        <td data-label="Pedido">#${orderId}</td>
-        <td data-label="Fecha">${createdAt}</td>
-        <td data-label="Estado">${orderStatus}</td>
-        <td data-label="Seguimiento">${trackingBits.join('<br>')}</td>
-        <td data-label="Total">${total} ${currency}</td>
+        <div class="order-summary">
+          <button type="button" class="order-toggle" id="order-toggle-${orderId}" aria-expanded="false" aria-controls="order-details-${orderId}"><span class="order-control-label">Mostrar detalles del pedido #${orderId}</span><span class="order-chevron" aria-hidden="true"></span></button>
+          <div class="order-field" data-label="Pedido"><span class="order-field-label">Pedido</span><strong class="order-field-value">#${orderId}</strong></div>
+          <div class="order-field" data-label="Fecha"><span class="order-field-label">Fecha</span><span class="order-field-value">${createdAt || '—'}</span></div>
+          <div class="order-field" data-label="Seguimiento"><span class="order-field-label">Seguimiento</span><span class="order-field-value">${escapeHtml(orderTrackingLabel(order))}</span>${trackingUrl ? `<a href="${escapeHtml(trackingUrl)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Ver seguimiento</a>` : ''}</div>
+          <div class="order-field order-total" data-label="Total"><span class="order-field-label">Total</span><strong class="order-field-value">${total}</strong></div>
+        </div>
+        <div class="order-detail" id="order-details-${orderId}" role="region" aria-labelledby="order-toggle-${orderId}" hidden>
+          <ul class="order-products" aria-label="Productos del pedido">${orderProducts(order)}</ul>${orderFinancials(order)}
+          <div class="order-information"><section><h3>Estado del pedido</h3><p>${orderStatus}</p><div class="order-tracking-details">${trackingBits.join('<br>')}</div></section>
+          <section><h3>Dirección de envío</h3><p>${addressLines.length ? addressLines.map(escapeHtml).join('<br>') : 'No hay dirección de envío guardada.'}</p></section></div>
+        </div>
       `;
+      const toggle = tr.querySelector('.order-toggle'), panel = tr.querySelector('.order-detail');
+      toggle.addEventListener('click', () => {
+        const open = toggle.getAttribute('aria-expanded') !== 'true';
+        toggle.setAttribute('aria-expanded', String(open)); panel.hidden = !open;
+        toggle.querySelector('.order-control-label').textContent = `${open ? 'Ocultar' : 'Mostrar'} detalles del pedido #${order.id}`;
+      });
+      tr.querySelectorAll('.order-product img').forEach(image => image.addEventListener('error', () => {
+        const fallback = safeProductImage(null);
+        if (image.getAttribute('src') !== fallback) image.setAttribute('src', fallback);
+      }));
       if (order.trackingNumber) {
         const details = document.createElement('details');
         const summary = document.createElement('summary'); summary.textContent = 'Historial de seguimiento';
@@ -508,7 +554,7 @@
           } catch { history.textContent = 'No se pudo cargar el historial. Cierra y vuelve a abrir para reintentar.'; }
           finally { loading = false; }
         });
-        tr.querySelector('[data-label="Seguimiento"]')?.appendChild(details);
+        tr.querySelector('.order-tracking-details')?.appendChild(details);
       }
       ordersBody.appendChild(tr);
     });

@@ -20,6 +20,7 @@ import { validateAccountName } from '../common/account-name-policy';
 import { ADDRESS_LIMIT } from '../addresses/addresses.service';
 import { addressTransaction } from '../addresses/address-transaction';
 import { buildCorreosTrackingUrl } from '../shipping-tracking/tracking-links';
+import { historicalOrderDetail } from './order-history';
 
 export type MeProfile = SafeUser & {
   hasPassword: boolean;
@@ -47,7 +48,7 @@ export type MeAddress = {
   updatedAt: Date;
 };
 
-export type MeOrder = {
+export type MeOrder = ReturnType<typeof historicalOrderDetail> & {
   purchaseUnits?:{bought:number;returned:number;held:number};
   afterSales?: {kind:string;occurredAt:Date;refundCents:number;units:{name:string;fromSize:string|null;toSize:string|null;valueCents:number}[]}[];
   excludedFromStatistics: boolean;
@@ -236,9 +237,17 @@ export class MeService {
       orderBy: { createdAt: 'desc' },
       select: {
         afterSales:{select:{kind:true,occurredAt:true,refundCents:true,receipt:true},orderBy:{occurredAt:'asc'}},
-        items:{select:{quantity:true,afterSaleUnits:{where:{state:'RETURNED'},select:{id:true}}}},
+        items:{orderBy:{id:'asc'},select:{id:true,title:true,quantity:true,unitPrice:true,lineTotal:true,
+          financialSnapshot:{select:{productName:true,imageUrl:true}},
+          afterSaleUnits:{where:{state:'RETURNED'},select:{id:true}}}},
         id: true,
         createdAt: true,
+        purchasedAt: true,
+        subtotal: true,
+        discountCents: true,
+        shippingCost: true,
+        taxAmount: true,
+        shippingAddr: true,
         status: true,
         total: true,
         currency: true,
@@ -258,6 +267,7 @@ export class MeService {
     });
 
     return orders.map((order) => ({
+      ...historicalOrderDetail(order),
       purchaseUnits:order.afterSales?.length?{bought:order.items.reduce((n,i)=>n+i.quantity,0),returned:order.items.reduce((n,i)=>n+i.afterSaleUnits.length,0),held:order.items.reduce((n,i)=>n+i.quantity-i.afterSaleUnits.length,0)}:undefined,
       afterSales:(order.afterSales??[]).map(op=>({kind:op.kind,occurredAt:op.occurredAt,refundCents:op.refundCents,units:((op.receipt as any)?.units??[]).map((u:any)=>({name:u.name,fromSize:u.fromSize??u.originalSize??null,toSize:u.toSize??null,valueCents:u.valueCents}))})),
       id: order.id,
@@ -279,7 +289,7 @@ export class MeService {
       trackingDeliveryLocalAt: order.trackingDeliveryLocalAt,
       trackingState: order.trackingState,
       trackingCategory: order.trackingCategory,
-    }));
+    })).sort((a, b) => new Date(b.purchasedAt || b.createdAt).getTime() - new Date(a.purchasedAt || a.createdAt).getTime() || b.id - a.id);
   }
 
   async getOrderTracking(userId: number, orderId: number) {

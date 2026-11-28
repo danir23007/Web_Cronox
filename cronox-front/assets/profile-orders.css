@@ -1,0 +1,59 @@
+/* Scoped to Mi cuenta > Pedidos. Other account tabs retain their own layout. */
+[data-profile-section="orders"] > .profile-card { padding:20px 0; }
+.account-orders { display:grid; gap:10px; min-width:0; }
+.account-order { border:1px solid #292929; border-radius:5px; background:#050505; min-width:0; }
+.order-summary { display:grid; grid-template-columns:.85fr 1.15fr 1.5fr 1fr; align-items:center; gap:16px; padding:16px 42px 16px 18px; position:relative; min-width:0; }
+.order-toggle { position:absolute; inset:0; width:100%; height:100%; z-index:1; border:0; border-radius:5px; background:transparent; color:inherit; cursor:pointer; font:inherit; -webkit-tap-highlight-color:transparent; }
+.order-toggle:hover { background:rgba(255,255,255,.025); }
+.order-toggle:focus-visible { outline:2px solid #fff; outline-offset:-3px; }
+.order-field { min-width:0; pointer-events:none; overflow-wrap:anywhere; }
+.order-field-label { display:block; font-size:.8rem; color:#a6a6a6; line-height:1.25; margin-bottom:4px; }
+.order-field-value { display:block; font-size:1rem; line-height:1.2; }
+.order-total { text-align:right; }
+.order-total .order-field-value { font-size:1.3rem; font-weight:700; }
+.order-summary a { position:relative; z-index:2; pointer-events:auto; display:inline-flex; align-items:center; min-height:32px; color:#fff; font-size:.8rem; text-underline-offset:3px; }
+.order-summary a:focus-visible,.order-detail a:focus-visible,.order-detail summary:focus-visible { outline:2px solid #fff; outline-offset:3px; }
+.order-chevron { position:absolute; right:17px; top:calc(50% - 5px); width:7px; height:7px; border:solid currentColor; border-width:0 1px 1px 0; transform:rotate(45deg); }
+.order-toggle[aria-expanded="true"] .order-chevron { transform:rotate(225deg); top:calc(50% - 1px); }
+.order-control-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.order-detail { border-top:1px solid #292929; padding:20px 18px; min-width:0; }
+.order-detail[hidden] { display:none; }
+.order-products { list-style:none; padding:0; margin:0; display:grid; gap:18px; }
+.order-product { display:grid; grid-template-columns:72px minmax(0,1fr) auto; gap:14px; align-items:start; }
+.order-product img { width:72px; height:88px; object-fit:contain; display:block; background:#111; }
+.order-product-name { display:block; font-size:1.05rem; line-height:1.25; font-weight:600; overflow-wrap:anywhere; }
+.order-product-meta { margin:5px 0 0!important; color:#bdbdbd; font-size:.9rem; line-height:1.35; overflow-wrap:anywhere; }
+.order-product-line { text-align:right; font-weight:700; font-size:1rem; }
+.order-product-line span { display:block; color:#a6a6a6; font-size:.75rem; font-weight:400; margin-bottom:4px; }
+.order-financials { max-width:380px; margin:24px 0 24px auto; padding-top:14px; border-top:1px solid #292929; }
+.order-financials div { display:flex; justify-content:space-between; align-items:baseline; gap:18px; margin:8px 0; }
+.order-financials dt { color:#bdbdbd; font-size:.95rem; min-width:0; overflow-wrap:anywhere; }
+.order-financials dd { margin:0; text-align:right; white-space:nowrap; }
+.order-financials .order-grand-total { padding-top:12px; margin-top:12px; border-top:1px solid #292929; font-size:1.2rem; font-weight:700; }
+.order-grand-total dt { color:#fff; font-size:inherit; }
+.order-information { display:grid; grid-template-columns:1fr 1fr; gap:24px; border-top:1px solid #292929; padding-top:18px; overflow-wrap:anywhere; }
+.order-information h3 { margin:0 0 8px; font-size:1rem; font-weight:600; }
+.order-information p { margin:6px 0; line-height:1.4; font-size:.95rem; color:#bdbdbd; }
+.order-information a { color:#fff; }
+.order-detail details { margin-top:14px; }
+.order-detail summary { cursor:pointer; min-height:44px; display:flex; align-items:center; text-decoration:underline; text-underline-offset:3px; }
+@media(max-width:640px) {
+  .order-summary { grid-template-columns:.85fr 1.15fr 1.45fr 1fr; gap:6px; padding:14px 25px 14px 9px; }
+  .order-field-label { font-size:12px; margin-bottom:4px; }
+  .order-field-value { font-size:14px; }
+  .order-total .order-field-value { font-size:18px; }
+  .order-summary a { font-size:12px; min-height:32px; }
+  .order-chevron { right:9px; width:6px; height:6px; }
+  .order-detail { padding:18px 12px; }
+  .order-product { grid-template-columns:56px minmax(0,1fr); gap:10px; }
+  .order-product img { width:56px; height:72px; grid-row:span 2; }
+  .order-product-line { grid-column:2; text-align:left; font-size:1rem; }
+  .order-product-line span { display:inline; margin-right:6px; }
+  .order-information { grid-template-columns:1fr; gap:16px; }
+}
+@media(max-width:359px) {
+  .order-summary { grid-template-columns:.7fr 1.3fr 1.4fr 1.2fr; gap:4px; padding:14px 20px 14px 7px; }
+  .order-field[data-label="Fecha"] .order-field-value { font-size:12px; }
+  .order-total .order-field-value { font-size:17px; }
+  .order-chevron { right:7px; }
+}
