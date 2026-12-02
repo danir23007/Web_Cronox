@@ -1,0 +1,5 @@
+const fs=require('fs'),assert=require('assert/strict'),{parseDocument}=require('../../cronox-backend/node_modules/htmlparser2');const {brandDocument,withMailBrandContrast}=require('../../cronox-backend/dist/email/mail-brand-contrast');const x=JSON.parse(fs.readFileSync(__dirname+'/inventory.private.json'));
+const content=html=>{const result={text:[],links:[],images:[]};const walk=n=>{if(['style','script','head','meta'].includes(n.name))return;if(n.type==='text')result.text.push(n.data);if(n.name==='a')result.links.push(n.attribs.href);if(n.name==='img'){const {src,...other}=n.attribs;result.images.push(other);}n.children?.forEach(walk)};walk(parseDocument(html));return result};
+const nonHtml=value=>JSON.stringify(value,(key,v)=>['src','html'].includes(key)?undefined:v);
+for(const s of [...x.templates,...x.publications.map(p=>p.version.snapshot)]){const d=brandDocument(s.document);assert.equal(nonHtml(d),nonHtml(s.document));assert.deepEqual(content(withMailBrandContrast(s.html)),content(s.html));}
+console.log(JSON.stringify({drafts:x.templates.length,activeSnapshots:x.publications.length,textLinksImageGeometryPreserved:true}));

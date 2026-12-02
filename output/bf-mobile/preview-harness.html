@@ -1,0 +1,108 @@
+<!doctype html><html><head><link rel="stylesheet" href="/assets/admin-black-friday.css?v=1"></head><body><section id="section-key-screen" class="card admin-section key-admin" aria-labelledby="title-key-screen">
+      <button class="btn admin-view-back" type="button" data-back-target="section-menu">← Atrás</button>
+      <div class="key-admin__header">
+        <div><h2 id="title-key-screen">PANTALLA CLAVE</h2><small>Dos controles independientes: acceso público y campaña visual.</small></div>
+        <label class="key-switch"><span>Pantalla de prerregistro · Bloquea el acceso público</span><input id="keyMaster" type="checkbox"><strong id="keyMasterLabel">DESACTIVADA</strong></label>
+      </div>
+      <section class="bf-admin" aria-labelledby="bfAdminTitle">
+        <h3 id="bfAdminTitle">Campaña Black Friday · Contador y banner sobre la web abierta</h3>
+        <p>Capa visual independiente del acceso y del correo de apertura. Los ajustes se conservan al desactivarla.</p>
+        <p>Antes del inicio, el contador ocupa la zona del texto editorial de portada. Al comenzar Black Friday, la portada recupera su presentación habitual y solo permanece el banner superior.</p>
+        <p id="bfAdminStatus" role="status">Sin cargar</p>
+        <form id="bfAdminForm">
+          <fieldset disabled="">
+            <label class="bf-admin-switch"><input name="enabled" type="checkbox">Activar campaña Black Friday</label>
+            <label>Título principal<input name="title" maxlength="100" required=""></label>
+            <label>Texto del banner<input name="bannerText" maxlength="240" required=""></label>
+            <label>Inicio · Europe/Madrid<input name="startsAt" type="datetime-local" step="60" required=""><small>Zona horaria Europe/Madrid</small></label>
+            <label>Fin · Europe/Madrid<input name="endsAt" type="datetime-local" step="60" required=""><small>Zona horaria Europe/Madrid</small></label>
+            <label>Mensaje de evento guardado<input name="eventText" maxlength="100" required=""><small>Se conserva guardado. La marquesina utiliza siempre «Texto del banner», también durante Black Friday.</small></label>
+            <label>Color del texto del banner<input name="textColor" type="color" value="#ffffff" required=""></label>
+            <label>Fondo del banner<input name="backgroundColor" type="color" value="#111111" required=""></label>
+            <button type="submit" class="btn primary">Guardar campaña</button>
+          </fieldset>
+        </form>
+        <div class="bf-admin-actions"><button id="bfReload" class="btn" type="button">Recargar ajustes guardados</button></div>
+        <p id="bfAdminMessage" role="status" aria-live="polite"></p>
+        <h4>Vista previa · portada y cabecera reales</h4>
+        <p>Los controles siguientes solo cambian esta vista. No guardan ni activan la campaña pública.</p>
+        <div class="bf-preview-controls">
+          <label>Dispositivo<select id="bfPreviewDevice" class="select"><option value="desktop">Escritorio</option><option value="mobile">Móvil</option></select></label>
+          <label>Formato<select id="bfPreviewFormat" class="select"><option value="hero">Contador sobre portada</option><option value="compact">Banner compacto</option></select></label>
+          <label>Momento<select id="bfPreviewState" class="select"><option value="before">Antes del inicio</option><option value="event">Durante Black Friday</option></select></label>
+          <button id="bfPreviewOpen" class="btn" type="button">Abrir vista previa</button>
+          <button id="bfPreviewClose" class="btn" type="button">Cerrar vista previa</button>
+        </div>
+        <div id="bfPreviewViewport" class="bf-preview-viewport" hidden=""><iframe id="bfPreview" title="Vista previa real de Black Friday" style="width:1440px;height:900px" loading="lazy"></iframe></div>
+      </section>
+      <p id="keyAdminMessage" class="message" role="status" aria-live="polite"></p>
+      <section class="key-expiration" aria-labelledby="keyExpirationTitle">
+        <div>
+          <h3 id="keyExpirationTitle">Desactivación automática</h3>
+          <p id="keyExpirationStatus" role="status" aria-live="polite">Sin desactivación programada</p>
+        </div>
+        <label>Fecha y hora
+          <input id="keyExpirationInput" class="input" type="datetime-local" step="60">
+          <small>Horario de Madrid (Europe/Madrid)</small>
+        </label>
+        <div class="key-expiration__actions">
+          <button id="keyExpirationSave" class="btn primary" type="button">Guardar programación</button>
+          <button id="keyExpirationClear" class="btn" type="button">Quitar fecha programada</button>
+        </div>
+      </section>
+      <section class="key-launch" aria-labelledby="keyLaunchTitle">
+        <h3 id="keyLaunchTitle">Correo de apertura</h3>
+        <p>El correo de apertura está retirado. Activar o desactivar el prerregistro no envía ni prepara correos. Los registros y envíos anteriores se conservan.</p>
+        <p id="keyLaunchStatus" role="status" aria-live="polite">Consultando campaña…</p>
+        <p id="keyLaunchCounts"></p>
+        <div class="key-launch__actions">
+          <button id="keyLaunchArm" class="btn primary" type="button" hidden="">Armar campaña</button>
+          <button id="keyLaunchDisarm" class="btn" type="button" hidden="">Desarmar campaña</button>
+          <button id="keyLaunchResume" class="btn" type="button" hidden="">Continuar solo pendientes</button>
+        </div>
+      </section>
+      <div class="key-admin__summary"><strong id="keyCount">0</strong><span>usuarios prerregistrados</span></div>
+      <div class="key-admin__toolbar">
+        <label>Pantalla guardada<select id="keyScreenSelect" class="select"></select></label>
+        <label>Nueva pantalla<input id="keyNewName" class="input" maxlength="120" placeholder="PRELANZAMIENTO CRONOX"></label>
+        <button id="keyCreate" class="btn" type="button">Crear</button>
+        <button id="keyActivate" class="btn primary" type="button">Seleccionar esta pantalla</button>
+        <button id="keyDelete" class="btn danger" type="button">Eliminar</button>
+      </div>
+      <div id="keyEditor" class="key-admin__editor" hidden="">
+        <form id="keyForm" class="key-admin__form">
+          <label>Nombre interno<input name="internalName" class="input" maxlength="120" required=""></label>
+          <label>Modo<select name="mode" class="select"><option value="PREREGISTRATION">PRERREGISTRO</option><option value="ACCESS">ACCESO (futuro)</option></select></label>
+          <label>Título<input name="title" class="input" maxlength="140"></label>
+          <label>Subtítulo<textarea name="subtitle" class="input" maxlength="400"></textarea></label>
+          <label>Texto del campo<input name="placeholder" class="input" maxlength="100"></label>
+          <label>Texto del botón<input name="buttonText" class="input" maxlength="60"></label>
+          <label>Título de éxito<input name="successTitle" class="input" maxlength="140"></label>
+          <label>Mensaje de éxito<textarea name="successMessage" class="input" maxlength="400"></textarea></label>
+          <label>Color de texto<input name="textColor" type="color"></label>
+          <label>Oscurecimiento <input name="overlayStrength" type="range" min="0" max="90"><output id="keyOverlayValue"></output></label>
+          <label>Estilo de campo<select name="inputStyle" class="select"><option value="LIGHT">Claro</option><option value="DARK">Oscuro</option><option>OUTLINE</option></select></label>
+          <label>Estilo de botón<select name="buttonStyle" class="select"><option value="DARK">Oscuro</option><option value="LIGHT">Claro</option><option>OUTLINE</option></select></label>
+          <fieldset data-key-controls="desktop"><legend>Escritorio · 1920 × 1080</legend><label>Foco X<input name="desktopFocalX" type="range" min="0" max="100" step="0.1"></label><label>Foco Y<input name="desktopFocalY" type="range" min="0" max="100" step="0.1"></label><label>Zoom<input name="desktopZoom" type="range" min="1" max="3" step="0.01"></label><label>Ajuste<select name="desktopFit" class="select"><option value="COVER">Cubrir</option><option value="CONTAIN">Contener</option></select></label><label>Alineación horizontal<select name="desktopHorizontalAlign" class="select"><option value="LEFT">Izquierda</option><option value="CENTER">Centro</option><option value="RIGHT">Derecha</option></select></label><label>Alineación vertical<select name="desktopVerticalAlign" class="select"><option value="TOP">Arriba</option><option value="CENTER">Centro</option><option value="BOTTOM">Abajo</option></select></label><label>Desplazamiento del conjunto X<input name="desktopOffsetX" class="input" type="number" min="-400" max="400"></label><label>Desplazamiento del conjunto Y<input name="desktopOffsetY" class="input" type="number" min="-400" max="400"></label><label>Formulario X<input name="desktopFormOffsetX" class="input" type="number" min="-400" max="400"></label><label>Formulario Y<input name="desktopFormOffsetY" class="input" type="number" min="-400" max="400"></label><label>Privacidad X<input name="desktopPrivacyOffsetX" class="input" type="number" min="-400" max="400"></label><label>Privacidad Y<input name="desktopPrivacyOffsetY" class="input" type="number" min="-400" max="400"></label></fieldset>
+          <fieldset data-key-controls="mobile" hidden=""><legend>Móvil · 390 × 844</legend><label>Foco X<input name="mobileFocalX" type="range" min="0" max="100" step="0.1"></label><label>Foco Y<input name="mobileFocalY" type="range" min="0" max="100" step="0.1"></label><label>Zoom<input name="mobileZoom" type="range" min="1" max="3" step="0.01"></label><label>Ajuste<select name="mobileFit" class="select"><option value="COVER">Cubrir</option><option value="CONTAIN">Contener</option></select></label><label>Alineación horizontal<select name="mobileHorizontalAlign" class="select"><option value="LEFT">Izquierda</option><option value="CENTER">Centro</option><option value="RIGHT">Derecha</option></select></label><label>Alineación vertical<select name="mobileVerticalAlign" class="select"><option value="TOP">Arriba</option><option value="CENTER">Centro</option><option value="BOTTOM">Abajo</option></select></label><label>Desplazamiento del conjunto X<input name="mobileOffsetX" class="input" type="number" min="-400" max="400"></label><label>Desplazamiento del conjunto Y<input name="mobileOffsetY" class="input" type="number" min="-400" max="400"></label><label>Formulario X<input name="mobileFormOffsetX" class="input" type="number" min="-400" max="400"></label><label>Formulario Y<input name="mobileFormOffsetY" class="input" type="number" min="-400" max="400"></label><label>Privacidad X<input name="mobilePrivacyOffsetX" class="input" type="number" min="-400" max="400"></label><label>Privacidad Y<input name="mobilePrivacyOffsetY" class="input" type="number" min="-400" max="400"></label></fieldset>
+          <button class="btn primary" type="submit">Guardar cambios</button>
+        </form>
+        <div class="key-admin__media">
+          <div class="key-admin__preview-tools"><div class="key-device-switch" role="group" aria-label="Vista previa"><button class="btn active" type="button" data-key-device="desktop" aria-pressed="true">Escritorio</button><button class="btn" type="button" data-key-device="mobile" aria-pressed="false">Móvil</button></div><small>Arrastra el fondo o el contenido. Usa la rueda para ampliar.</small></div>
+          <div id="keyPreviewStage" class="key-preview-stage">
+            <div id="keyPreview" class="key-preview key-composition" data-key-device="desktop">
+              <div id="keyPreviewMedia" class="key-composition__media" aria-hidden="true"></div>
+              <div id="keyPreviewOverlay" class="key-composition__shade"></div>
+              <section id="keyPreviewContent" class="key-composition__content">
+                <h1></h1><p></p>
+                <div id="keyPreviewForm" class="key-composition__form-group"><div class="key-composition__form-row"><input type="email" tabindex="-1" aria-label="Vista previa del correo"><button type="button" tabindex="-1"></button></div><p class="key-composition__message"></p></div>
+                <a id="keyPreviewPrivacy" class="key-composition__privacy" tabindex="-1"></a>
+              </section>
+            </div>
+          </div>
+          <label>Subir imagen o vídeo<input id="keyMediaUpload" class="input" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"></label>
+          <button id="keyUpload" class="btn" type="button">Subir multimedia</button>
+          <div id="keyAssetGrid" class="key-assets"></div>
+        </div>
+      </div>
+    </section><script>window.CRONOX_API={API_BASE:"",getCsrfHeaders:async()=>({})};</script><script src="/assets/key-screen-time.js?v=1"></script><script src="/assets/admin-black-friday.js?v=2"></script></body></html>
