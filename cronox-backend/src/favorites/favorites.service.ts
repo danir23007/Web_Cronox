@@ -8,10 +8,11 @@ import { PrismaService } from '../prisma/prisma.service';
 import { sizeOrder, variantSizeLabel } from '../products/product-size-system';
 import { AddFavoriteDto } from './dto/add-favorite.dto';
 import { currentProductSlug } from '../products/product-slugs';
-import { resolveWebPrice, webOfferLots } from '../products/web-offer';
+import { resolveWebPrice } from '../products/web-offer';
+import { cardCommercialLots, publicBackInStock } from '../products/back-in-stock';
 
 type FavoriteProduct = Prisma.ProductGetPayload<{
-  include: { images: true; variants: true; inventoryLots: typeof webOfferLots };
+  include: { images: true; variants: true; inventoryLots: typeof cardCommercialLots };
 }>;
 
 @Injectable()
@@ -43,7 +44,7 @@ export class FavoritesService {
           include: {
             images: { where: { isActive: true }, orderBy: this.imageOrderBy },
             variants: true,
-            inventoryLots: webOfferLots,
+            inventoryLots: cardCommercialLots,
           },
         },
       },
@@ -66,7 +67,7 @@ export class FavoritesService {
           include: {
             images: { where: { isActive: true }, orderBy: this.imageOrderBy },
             variants: true,
-            inventoryLots: webOfferLots,
+            inventoryLots: cardCommercialLots,
           },
         },
       },
@@ -178,7 +179,7 @@ export class FavoritesService {
       include: {
         images: { where: { isActive: true }, orderBy: this.imageOrderBy },
         variants: true,
-        inventoryLots: webOfferLots,
+        inventoryLots: cardCommercialLots,
       },
     });
 
@@ -203,6 +204,7 @@ export class FavoritesService {
       priceInCents: resolveWebPrice(product).effectivePrice,
       previousPrice: resolveWebPrice(product).previousPrice,
       activeLotId: product.activeLotId,
+      backInStock: publicBackInStock(product),
       currency: product.currency,
       sizeSystem: product.sizeSystem,
       lastUnitsThreshold: product.lastUnitsThreshold ?? null,

@@ -24,3 +24,14 @@
 .edition-receipts-scroll { max-width:100%; overflow-x:auto; }
 .edition-receipts-scroll table { min-width:680px; }
 @media(max-width:600px) { #productEditionAction { margin-left:0; width:100%; } }
+#editionBackInStock { min-width:0; margin:14px 0; padding:14px; border:1px solid var(--admin-border,#555); border-radius:10px; gap:12px; }
+#editionBackInStock p { margin:0; line-height:1.5; }
+#editionBackInStock > label:not(.back-in-stock-toggle) { display:grid; gap:6px; min-width:0; }
+#editionBackInStock .input { width:100%; min-width:0; }
+#editionBackInStock .back-in-stock-toggle { display:flex; align-items:center; gap:10px; min-height:44px; cursor:pointer; }
+#editionBackInStock input[role="switch"] { appearance:none; position:relative; flex:0 0 36px; width:36px; height:22px; min-height:22px; margin:0; padding:2px; border:1px solid var(--admin-border,#888); border-radius:20px; background:var(--admin-page,#333); cursor:pointer; }
+#editionBackInStock input[role="switch"]::before { content:''; display:block; width:16px; height:16px; border-radius:50%; background:var(--admin-text,#fff); }
+#editionBackInStock input[role="switch"]:checked::before { transform:translateX(14px); }
+#editionBackInStock input[role="switch"]:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
+#editionBackInStock:disabled { opacity:.6; }
+#editionBackInStock small,#backInStockStatus { font-size:13px; line-height:1.5; overflow-wrap:anywhere; }

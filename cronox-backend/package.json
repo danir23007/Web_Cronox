@@ -29,6 +29,7 @@
     "test:manual-purchases:db": "node scripts/test-manual-purchases-db.cjs",
     "review:product-editions:integrated": "node scripts/review-product-editions-integrated.cjs",
     "test:product-editions:db": "node scripts/test-product-editions-db.cjs",
+    "test:back-in-stock:db": "node scripts/test-back-in-stock-db.cjs",
     "test:physical-labels:db": "node scripts/test-physical-labels-db.cjs",
     "test:physical-labels:brother": "node scripts/test-physical-labels-brother.cjs",
     "test:physical-labels:automatic": "node scripts/test-physical-labels-automatic.cjs",

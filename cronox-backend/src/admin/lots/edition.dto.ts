@@ -13,7 +13,12 @@ export class WebOfferDto {
   @IsOptional() @IsDateString() endsAt?: string;
   @IsOptional() @IsBoolean() previousConfirmed?: boolean;
 }
+export class BackInStockDto {
+  @IsBoolean() enabled: boolean;
+  @IsOptional() @IsString() date?: string | null;
+}
 export class SaveEditionDto extends UpdateProductDto {
+  @IsOptional() @ValidateNested() @Type(() => BackInStockDto) backInStock?: BackInStockDto;
   @IsOptional() @ValidateNested() @Type(() => WebOfferDto) webOffer?: WebOfferDto;
   @IsOptional() @IsArray() @ArrayMaxSize(100) @ValidateNested({each:true}) @Type(()=>EditionStockBaseline) expectedStocks?: EditionStockBaseline[];
   @IsInt() @Min(1) revision: number;

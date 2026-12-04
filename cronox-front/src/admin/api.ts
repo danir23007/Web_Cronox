@@ -507,6 +507,7 @@ import { loadCategoryPages } from './category-pagination';
     return {
       __fromBackend: true,
       activeLotId: product.activeLotId ?? null,
+      backInStock: product.backInStock ?? null,
       id: String(product.slug ?? product.id ?? ''),
       backendId: product.id,
       slug: product.slug,
@@ -1172,6 +1173,21 @@ import { loadCategoryPages } from './category-pagination';
     };
   };
 
+  const badgeTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
+  function refreshBackInStock(badge: HTMLElement) {
+    clearTimeout(badgeTimers.get(badge));
+    const start = Date.parse(badge.dataset.startsAt || ''), end = Date.parse(badge.dataset.expiresAt || '');
+    const now = Date.now();
+    badge.hidden = !(now >= start && now < end);
+    const next = now < start ? start : end;
+    if (Number.isFinite(next) && next > now) badgeTimers.set(badge, setTimeout(() => {
+      if (badge.isConnected) refreshBackInStock(badge);
+    }, Math.min(next - now, 2147483647)));
+  }
+  const refreshCardBadges = () => document.querySelectorAll<HTMLElement>('.product-back-in-stock').forEach(refreshBackInStock);
+  window.addEventListener('pageshow', refreshCardBadges);
+  document.addEventListener('visibilitychange', refreshCardBadges);
+
   const stockApi: NonNullable<Window['CRONOX_STOCK']> = {
     hasLastUnits,
     productStockStatus,
@@ -1243,6 +1259,19 @@ import { loadCategoryPages } from './category-pagination';
       stockApi.decorateLastUnits(card, product);
       const status = productStockStatus(product.variants, product.lastUnitsThreshold);
       card.querySelector('.product-restock')?.remove();
+      const oldBadge = card.querySelector<HTMLElement>('.product-back-in-stock');
+      if (oldBadge) { clearTimeout(badgeTimers.get(oldBadge)); oldBadge.remove(); }
+      const badgeWindow = product.backInStock as { startsAt?: string; expiresAt?: string } | null;
+      const media = card.querySelector('.product-media');
+      if (media && badgeWindow?.startsAt && badgeWindow.expiresAt && (status === 'low' || status === 'in_stock')) {
+        const badge = document.createElement('span');
+        badge.className = 'product-back-in-stock';
+        badge.textContent = 'BACK IN STOCK';
+        badge.dataset.startsAt = badgeWindow.startsAt;
+        badge.dataset.expiresAt = badgeWindow.expiresAt;
+        media.append(badge);
+        refreshBackInStock(badge);
+      }
       if (status === 'out_of_stock') {
         const media = card.querySelector('.product-media');
         if (media) {

@@ -9,6 +9,7 @@ import { receiptSlices } from '../../inventory-lots/lot-costs';
 import { projectLotStock } from '../../inventory-lots/lot-ledger';
 import { receiptDate, receiptDay } from './receipt-date';
 import { validateWebOffer, webOfferStatus, WebOffer } from '../../products/web-offer';
+import { madridDay, backInStockWindow } from '../../common/back-in-stock';
 type Tx = Prisma.TransactionClient;
 // JSON stores the complete editable commercial configuration, never identity,
 // global visibility, sold quantities or mutable stock counters.
@@ -38,7 +39,7 @@ export class ProductEditionsService {
     const live = await this.capture(tx, productId);
     return { product: { id: product.id, slug: product.slug, isActive: product.isActive, activeLotId: product.activeLotId }, lots: lots.map(lot => {
       const profile = (lot.id === product.activeLotId ? live : lot.profile ?? {}) as Profile;
-      return { ...lot, webOfferStatus: webOfferStatus(lot), receivedAt: receiptDay(lot.receivedAt), profile: { ...profile, id: product.id, slug: product.slug, isActive: product.isActive, updatedAt: lot.id === product.activeLotId ? product.updatedAt.toISOString() : undefined, privateCost: { unitCostCents: profile.unitCostCents ?? null },
+      return { ...lot, backInStockDate: receiptDay(lot.backInStockDate), backInStockWindow: lot.backInStockDate ? backInStockWindow(receiptDay(lot.backInStockDate)!) : null, webOfferStatus: webOfferStatus(lot), receivedAt: receiptDay(lot.receivedAt), profile: { ...profile, id: product.id, slug: product.slug, isActive: product.isActive, updatedAt: lot.id === product.activeLotId ? product.updatedAt.toISOString() : undefined, privateCost: { unitCostCents: profile.unitCostCents ?? null },
         categories: (profile.categoryIds ?? []).map((categoryId: number) => ({ categoryId })),
         variants: (profile.variants ?? []).map((v: Profile) => ({ ...v, stockQty: lot.slices.filter(s => s.variantId === v.id).reduce((n,s) => n+s.available,0) })) } };
     }) };
@@ -115,6 +116,7 @@ export class ProductEditionsService {
         }
       }
       if (!lot || lot.revision !== dto.revision) throw new ConflictException('La tirada cambió. Recarga antes de guardar.');
+      if (dto.backInStock && (lot.number ?? 0) < 2) throw new BadRequestException('BACK IN STOCK solo está disponible a partir del Lote 2.');
       if (product.activeLotId === lotId && dto.expectedUpdatedAt && new Date(dto.expectedUpdatedAt).getTime() !== product.updatedAt.getTime()) throw new ConflictException('La ficha activa cambió en otra sesión. Recarga antes de sobrescribirla.');
       if (dto.isActive !== undefined && dto.expectedVisibility !== undefined && product.isActive !== dto.expectedVisibility) throw new ConflictException('La visibilidad del producto cambió en otra sesión. Recarga antes de modificarla.');
       const lotDate = dto.receivedAt === undefined ? lot.receivedAt : receiptDate(dto.receivedAt);
@@ -145,6 +147,16 @@ export class ProductEditionsService {
         if (!Number.isSafeInteger(target) || target < available || target>100000) throw new BadRequestException('Las entradas no pueden retirar stock. Usa el ajuste de inventario para bajas justificadas.');
         if (target>available) received.push({ variantId: variant.id, quantity: target-available, productionCents: profile.unitCostCents ?? null });
       }
+      if (dto.backInStock) {
+        const input = dto.backInStock;
+        if (typeof input.enabled !== 'boolean') throw new BadRequestException('Activación BACK IN STOCK inválida.');
+        if (input.date === null && lot.backInStockDate) throw new BadRequestException('Para cambiar la fecha de vuelta al stock, indica otra fecha válida.');
+        const hasStock = profile.variants.some((v: Profile) => v.isActive !== false && lot.slices.some(s => s.variantId === v.id && s.available > 0));
+        const date = input.date != null ? receiptDate(input.date) : lot.backInStockDate ?? (input.enabled && hasStock ? receiptDate(madridDay()) : null);
+        const badgeData = { backInStockEnabled: input.enabled, backInStockDate: date };
+        await tx.inventoryLot.update({ where: { id: lotId }, data: badgeData });
+        await this.audit(tx, lotId, actor, 'Configurar BACK IN STOCK', { enabled: lot.backInStockEnabled, date: receiptDay(lot.backInStockDate) }, { enabled: input.enabled, date: receiptDay(date) });
+      }
       let offer: WebOffer = lot;
       if (dto.webOffer) {
         const input = dto.webOffer;
@@ -172,6 +184,11 @@ export class ProductEditionsService {
         const slices=receiptSlices(received,0,other);
         for (const s of slices) await tx.inventoryLotSlice.create({ data: { id: randomUUID(), lotId, variantId:s.variantId, received:s.quantity,available:s.quantity,productionCents:s.productionCents,freightCents:s.freightCents,otherCents:s.otherCents } });
         for (const line of received) await tx.stockMovement.create({ data: { variantId:line.variantId,delta:line.quantity,reason:'lot_receipt',note:'Lote: '+lotId,userId:actor } });
+      }
+      // The profile can introduce a newly purchasable size in this save. The
+      // slice trigger sees the previous profile; finish that transition here.
+      if ((lot.number ?? 0) >= 2 && profile.variants.some((v: Profile) => v.isActive !== false && (lot.slices.some(s => s.variantId === v.id && s.available > 0) || received.some(s => s.variantId === v.id && s.quantity > 0)))) {
+        await tx.inventoryLot.updateMany({ where: { id: lotId, backInStockEnabled: true, backInStockDate: null }, data: { backInStockDate: receiptDate(madridDay()) } });
       }
       const complete = profile.unitCostCents != null && other != null;
       const hasReceipts = lot.slices.some(slice => slice.received > 0);

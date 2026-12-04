@@ -2,6 +2,7 @@
   "scripts": {
     "test:accreditation:browser": "playwright test --config playwright.accreditation.config.cjs",
     "test:cart:browser": "playwright test --config playwright.cart.config.cjs",
+    "test:back-in-stock:browser": "playwright test --config playwright.back-in-stock.config.cjs",
     "admin:typecheck": "tsc --noEmit -p tsconfig.admin.json",
     "admin:map": "node cronox-backend/scripts/build-admin-map.cjs",
     "admin:build": "npm run admin:map && npm run admin:qr-scanner && vite build -c vite.admin.config.ts && npm run storefront:build",

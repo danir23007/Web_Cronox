@@ -13,16 +13,16 @@
       if (window.CRONOX_ASSET) {
         const link = document.getElementById('cronox-admin-style');
         if (link) {
-          link.href = window.CRONOX_ASSET('assets/store.css?v=133');
+          link.href = window.CRONOX_ASSET('assets/store.css?v=134');
         }
       }
     })();
   </script>
-  <link id="cronox-admin-style" rel="stylesheet" href="assets/store.css?v=133">
+  <link id="cronox-admin-style" rel="stylesheet" href="assets/store.css?v=134">
   <link rel="stylesheet" href="assets/gallery.css?v=21">
   <link rel="stylesheet" href="assets/admin-gallery.css?v=6">
   <link rel="stylesheet" href="assets/admin-media.css?v=5">
-  <link rel="stylesheet" href="assets/admin-lots.css?v=3">
+  <link rel="stylesheet" href="assets/admin-lots.css?v=4">
   <link rel="stylesheet" href="assets/admin-inventory.css?v=2">
   <link rel="stylesheet" href="assets/waitlist.css?v=4">
   <link rel="stylesheet" href="assets/admin-mails.css?v=7">
@@ -1900,6 +1900,14 @@
           </div><div id="productVariantStockFields" class="form-grid"></div>
           <small>Otros gastos: solo importes adicionales que todavía no estén incluidos en el coste por unidad. Vacío o 0 significa sin gastos adicionales. El envío del pedido al cliente se registra por separado. Las bajas se registran como ajustes de inventario.</small>
         </div>
+        <fieldset id="editionBackInStock" class="form-group" hidden>
+          <legend>BACK IN STOCK</legend>
+          <p>Muestra BACK IN STOCK en la tarjeta durante un mes desde la fecha de vuelta al stock</p>
+          <label class="back-in-stock-toggle"><input name="backInStockEnabled" type="checkbox" role="switch"><span>Activar BACK IN STOCK en esta tirada</span></label>
+          <label>Fecha de vuelta al stock<input class="input" name="backInStockDate" type="date"></label>
+          <p id="backInStockStatus" role="status"></p>
+          <small>Europe/Madrid. Caduca al comenzar el mismo día del mes siguiente (o su último día si no existe). Sin fecha ni stock, se registrará la primera entrada. La fecha guardada se conserva al desactivar.</small>
+        </fieldset>
         <fieldset id="editionWebOffer" class="form-group" hidden>
           <legend>Oferta web</legend>
           <p id="webOfferStatus" role="status"></p>
@@ -2229,7 +2237,7 @@
   <div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
 
   <script src="assets/size-systems.js?v=1"></script>
-  <script src="assets/api.js?v=32"></script>
+  <script src="assets/api.js?v=33"></script>
   <script src="assets/admin-auth-routing.js?v=1"></script>
   <script src="assets/ui-status.js"></script>
   <script src="assets/media-framing-geometry.js?v=6"></script>
@@ -2259,7 +2267,7 @@
   <script src="assets/admin-inbox.js?v=17"></script>
   <script src="assets/admin-lots.js?v=2"></script>
   <script src="assets/admin-labels.js?v=9"></script>
-  <script src="assets/admin-editions.js?v=4"></script>
+  <script src="assets/admin-editions.js?v=5"></script>
   <script src="assets/admin.js?v=30"></script>
   <script src="assets/admin-qr-events.js?v=3"></script>
   <script src="assets/admin-inventory.js?v=2"></script>

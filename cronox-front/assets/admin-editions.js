@@ -80,6 +80,7 @@
   function fillReceiptFields() {
     const lot=selected(); if(!lot)return;
     offerFields();
+    badgeFields();
     form.elements.editionReceivedAt.value=lot.receivedAt?.slice(0,10) || '';
     for(const name of ['editionReceiptDate','editionOther']) if(form.elements[name])form.elements[name].value='';
     const host=document.getElementById('editionReceiptsContent');if(!host)return;
@@ -92,6 +93,35 @@
     const dates=(lot.history || []).filter(entry=>entry.before && entry.after && Object.hasOwn(entry.before,'receivedAt') && Object.hasOwn(entry.after,'receivedAt') && entry.before.receivedAt?.slice(0,10)!==entry.after.receivedAt?.slice(0,10));
     if(dates.length)host.insertAdjacentHTML('beforeend',`<p>Cambios de fecha de la tirada:</p><ul>${dates.map(entry=>`<li>${esc(entry.before.receivedAt || 'Pendiente')} → ${esc(entry.after.receivedAt || 'Pendiente')} · ${esc(entry.createdAt)}</li>`).join('')}</ul>`);
   }
+  const todayMadrid = () => new Intl.DateTimeFormat('sv-SE', { timeZone:'Europe/Madrid', year:'numeric', month:'2-digit', day:'2-digit' }).format(new Date());
+  function badgePreview() {
+    const lot = selected(); if (!lot || lot.number < 2) return;
+    const enabled = form.elements.backInStockEnabled.checked, day = form.elements.backInStockDate.value;
+    let expiry = '';
+    if (day) {
+      const [y,m,d] = day.split('-').map(Number), end = new Date(Date.UTC(y,m+1,0));
+      end.setUTCDate(Math.min(d,end.getUTCDate())); expiry=end.toISOString().slice(0,10);
+    }
+    const stock = lot.profile.variants.some(v => v.isActive !== false && v.stockQty > 0);
+    const live = lot.id === data.product.activeLotId && data.product.isActive && stock;
+    const state = !enabled ? 'Desactivado' : !day || todayMadrid() < day ? 'Programado' : todayMadrid() >= expiry ? 'Caducado' : live ? 'Visible' : 'Programado';
+    document.getElementById('backInStockStatus').textContent = state + ' · Caducidad: ' + (expiry || 'pendiente de la primera entrada de stock') + (enabled && !live ? ' · Requiere lote activo, producto publicado y alguna talla disponible.' : '') + ' · Guarda para aplicar los cambios.';
+  }
+  function badgeFields() {
+    const lot = selected(), block = document.getElementById('editionBackInStock');
+    block.hidden = !lot;
+    block.disabled = !lot || lot.number < 2;
+    form.elements.backInStockEnabled.checked = !!lot?.backInStockEnabled;
+    form.elements.backInStockDate.value = lot?.backInStockDate || '';
+    form.elements.backInStockDate.required = !!lot?.backInStockDate;
+    if (lot?.number < 2) document.getElementById('backInStockStatus').textContent = 'Desactivado · Disponible a partir del Lote 2.';
+    else badgePreview();
+  }
+  form.elements.backInStockEnabled.addEventListener('change', () => {
+    if (form.elements.backInStockEnabled.checked && !form.elements.backInStockDate.value && !selected()?.backInStockDate && selected()?.profile.variants.some(v => v.isActive !== false && v.stockQty > 0)) form.elements.backInStockDate.value = todayMadrid();
+    badgePreview();
+  });
+  form.elements.backInStockDate.addEventListener('input', badgePreview);
   function draw() {
     tabs.replaceChildren(); action.replaceChildren();
     for (const lot of data?.lots ?? [{id:null,number:1}]) {
@@ -110,12 +140,13 @@
     selected, capture, needsDecision,
     setSaving(value) { saving=value;form.inert=value;if(value)tell('');draw(); },
     async leave(fn) {if(busy || saving)return;await operate(async()=>{if(await decide()){baseline=null;fn();}});},
-    reset() {loading++;data=null;selectedId=null;baseline=null;tell('');document.getElementById('editionHistory').hidden=true;document.getElementById('editionWebOffer').hidden=true;draw();},
+    reset() {loading++;data=null;selectedId=null;baseline=null;tell('');document.getElementById('editionHistory').hidden=true;document.getElementById('editionWebOffer').hidden=true;document.getElementById('editionBackInStock').hidden=true;draw();},
     async load(productId) {const token=++loading;data={product:{id:productId},lots:[]};const result=await request();if(token!==loading)return null;data=result;selectedId=data.product.activeLotId;pendingSave=null;baseline=null;document.getElementById('editionHistory').hidden=false;draw();if(!selected())throw new Error('No se pudo cargar el lote activo.');fillReceiptFields();return selected().profile;},
     async save(payload) {
       const values=new FormData(form);
       const version=loading, lotId=selectedId;
       const body={...payload,revision:selected().revision,expectedStocks:payload.variants.map(v=>({size:v.size,available:selected().profile.variants.find(p=>p.size===v.size)?.stockQty ?? 0})),receivedAt:values.get('editionReceivedAt')||null,receiptReceivedAt:values.get('editionReceiptDate')||undefined,otherTotalCents:money('editionOther') ?? 0};
+      if (selected().number >= 2) body.backInStock = { enabled:form.elements.backInStockEnabled.checked, ...(form.elements.backInStockDate.value ? { date:form.elements.backInStockDate.value } : {}) };
       const enabled = form.elements.webOfferEnabled.checked;
       if (enabled) body.webOffer = { enabled, priceCents:money('webOfferPrice'), previousCents:money('webOfferPrevious'), startsAt:utcDate(values.get('webOfferStart')), endsAt:utcDate(values.get('webOfferEnd')), previousConfirmed:form.elements.webOfferConfirmed.checked };
       else if (selected().webOfferPriceCents != null && !selected().webOfferDisabledAt) body.webOffer = { enabled:false };

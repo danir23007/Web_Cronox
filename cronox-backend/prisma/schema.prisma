@@ -2432,6 +2432,8 @@ model EmailChangeRequest {
 
 // Lot balances are protected by deferred database constraints in the migration.
 model InventoryLot {
+  backInStockEnabled Boolean @default(false)
+  backInStockDate DateTime? @db.Date
   physicalBarcodes PhysicalLotBarcode[]
   webOfferPriceCents Int?
   webOfferPreviousCents Int?

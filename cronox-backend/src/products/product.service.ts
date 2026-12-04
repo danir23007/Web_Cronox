@@ -1,5 +1,6 @@
 import { reconcileLotCounts } from '../inventory-lots/lot-ledger';
 import { resolveWebPrice, webOfferLots } from './web-offer';
+import { cardCommercialLots, publicBackInStock } from './back-in-stock';
 import {
   BadRequestException,
   ConflictException,
@@ -178,7 +179,7 @@ export class ProductService {
     const priced = this.addEffectiveVariantPrices(publicProduct);
     const { inventoryLots, ...visible } = priced as typeof priced & { inventoryLots?: unknown };
     const price = resolveWebPrice(product);
-    return { ...visible, ...price, price: price.effectivePrice };
+    return { ...visible, ...price, price: price.effectivePrice, backInStock: publicBackInStock(product) };
   }
 
   private async ensureUniqueSlug(
@@ -385,7 +386,7 @@ export class ProductService {
     }
 
     return {
-      inventoryLots: webOfferLots,
+      inventoryLots: cardCommercialLots,
       images: {
         where: options?.includeArchivedImages ? undefined : { isActive: true },
         orderBy: this.imageOrderBy,
