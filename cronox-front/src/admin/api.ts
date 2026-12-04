@@ -1179,6 +1179,8 @@ import { loadCategoryPages } from './category-pagination';
     const start = Date.parse(badge.dataset.startsAt || ''), end = Date.parse(badge.dataset.expiresAt || '');
     const now = Date.now();
     badge.hidden = !(now >= start && now < end);
+    const lastUnits = badge.parentElement?.querySelector<HTMLElement>('.product-last-units');
+    if (lastUnits) lastUnits.hidden = !badge.hidden;
     const next = now < start ? start : end;
     if (Number.isFinite(next) && next > now) badgeTimers.set(badge, setTimeout(() => {
       if (badge.isConnected) refreshBackInStock(badge);
@@ -1256,11 +1258,11 @@ import { loadCategoryPages } from './category-pagination';
       product: UnknownRecord,
     ) {
       stockApi.decoratePrice(price, product);
-      stockApi.decorateLastUnits(card, product);
       const status = productStockStatus(product.variants, product.lastUnitsThreshold);
       card.querySelector('.product-restock')?.remove();
       const oldBadge = card.querySelector<HTMLElement>('.product-back-in-stock');
       if (oldBadge) { clearTimeout(badgeTimers.get(oldBadge)); oldBadge.remove(); }
+      stockApi.decorateLastUnits(card, product);
       const badgeWindow = product.backInStock as { startsAt?: string; expiresAt?: string } | null;
       const media = card.querySelector('.product-media');
       if (media && badgeWindow?.startsAt && badgeWindow.expiresAt && (status === 'low' || status === 'in_stock')) {

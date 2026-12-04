@@ -6,6 +6,8 @@ La fecha representa un día de Europe/Madrid. La vigencia comienza a las 00:00 d
 
 La API de catálogo y favoritos consulta la configuración del lote comercial activo y solo expone sus límites públicos cuando el producto está publicado y tiene stock comprable. Las tarjetas compartidas muestran el distintivo dentro de esos límites, con un temporizador para inicio/caducidad y comprobación al volver a una pestaña o restaurar una página. Catálogo, categorías y favoritos ya responden con `no-store`; se actualizan las versiones de los recursos compartidos. El distintivo no se añade a la compra en la ficha ni a los correos. No se modifican precios, reservas ni avisos de reposición.
 
+BACK IN STOCK comparte presentación y posición responsive con ÚLTIMAS UNIDADES: solo texto, sin fondo ni relleno, en negro puro. Conserva el color habitual de ÚLTIMAS UNIDADES y tiene prioridad únicamente mientras sea visible. Al caducar, desactivarse o tener fecha futura, se muestra ÚLTIMAS UNIDADES si corresponde. El temporizador y los eventos de regreso/restauración de página actualizan ambos mensajes sin recargar. Los productos agotados conservan Agotado/Avisarme.
+
 ## Verificación reproducible
 
 - `npm test --prefix cronox-backend -- --runInBand --silent`: suite general, incluidos calendario, lote activo y comportamiento DOM.

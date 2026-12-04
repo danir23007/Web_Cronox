@@ -74,7 +74,7 @@
 [data-cronox-surface="customer"] :is(.topbar__cart .cart-count, .topbar__fav .favorites-count, .topbar__fav .fav-count) { font-size: 12px; }
 [data-cronox-surface="customer"] :is(.cronox-auth__label, .cronox-auth__link, .cronox-auth__message, .auth-user-menu__label, .qa-label, .qa-muted-link) { font-size: 14px; }
 [data-cronox-surface="customer"] :is(.cronox-auth__input, .qa-select) { font-size: 16px; }
-[data-cronox-surface="customer"] :is(.product-price, .product-last-units, .cart-line__meta, .cart-upsell__price, .cart-low-stock, .footer-title, .footer-link, .footer-newsletter-text, .footer-button, .footer-acc-title) { font-size: 14px; }
+[data-cronox-surface="customer"] :is(.product-price, .product-last-units, .product-back-in-stock, .cart-line__meta, .cart-upsell__price, .cart-low-stock, .footer-title, .footer-link, .footer-newsletter-text, .footer-button, .footer-acc-title) { font-size: 14px; }
 [data-cronox-surface="customer"] :is(.footer-copy, .footer-newsletter-legal) { font-size: 12px; }
 [data-cronox-surface="customer"] .footer-input { font-size: 16px; }
 [data-cronox-surface="customer"] :is(.cronox-consent__eyebrow, .cronox-consent__button, .checkout-success__eyebrow) { font-size: 13px; }
@@ -89,7 +89,8 @@
 }
 
 @media (max-width: 600px), (max-width: 900px) and (orientation: landscape) and (hover: none) and (pointer: coarse) {
-  [data-cronox-surface="customer"] .product-card .product-last-units:not(.product-last-units--out) {
+  [data-cronox-surface="customer"] .product-card .product-last-units:not(.product-last-units--out),
+  [data-cronox-surface="customer"] .product-card .product-back-in-stock {
     font-size: 11px;
   }
 }
