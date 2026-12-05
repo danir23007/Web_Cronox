@@ -24,3 +24,7 @@ Push a main para CI; esperar su éxito en el SHA exacto. Después una solicitud 
 No se ejecutarán db push, seed, reset, conciliaciones históricas con escritura ni acciones de pago, correo, stock o logística. Solo se permite crear/eliminar un cupón temporal para la comprobación administrativa autorizada, sin compras ni usos reales. El acceso autenticado del panel depende de una sesión administrativa normal; no se fabrican sesiones ni se rebajan permisos.
 
 Los resultados y el enlace del despliegue se comunicarán tras verificar su finalización, las migraciones, la identidad de código/recursos servidos y las consultas productivas. Evidencia privada de las comprobaciones en output, sin credenciales ni datos personales.
+
+## Ajuste detectado por el primer CI Linux
+
+El commit inicial `73ddea8c` pasó 3.835 pruebas y falló únicamente la correspondencia exacta del SQL territorial: `Intl.DisplayNames` devolvía alias de países diferentes según la versión de ICU del runner. Se fija el catálogo ya revisado de 1.206 alias como datos compartidos del proyecto. El clasificador y el generador SQL consumen ahora el mismo catálogo estable; la migración revisada conserva exactamente su contenido. Se mantiene la comprobación de correspondencia y se añade una prueba que deshabilita las consultas a ICU. No se había iniciado despliegue ni aplicado migraciones cuando se detectó el fallo.

@@ -8,6 +8,15 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 describe('Historical order territory', () => {
+  it('does not depend on host ICU country display names', () => {
+    const displayNames = jest.spyOn(Intl, 'DisplayNames').mockImplementation(() => { throw Error('Host ICU unavailable'); });
+    try {
+      jest.isolateModules(() => {
+        const portable = require('./geography-sql');
+        expect(portable.geographySql()).toBe(geographySql());
+      });
+    } finally { displayNames.mockRestore(); }
+  });
   it('reuses the INE catalogue in the checked-in generated SQL', () => {
     const actual = readFileSync(
       resolve(

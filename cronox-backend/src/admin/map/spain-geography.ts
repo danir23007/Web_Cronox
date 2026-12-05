@@ -1,3 +1,4 @@
+import { COUNTRY_ALIASES } from './country-aliases';
 // INE: https://www.ine.es/daco/daco42/codmun/cod_ccaa_provincia.htm
 export const REGIONS = [
   'Andalucía',
@@ -100,27 +101,9 @@ for (const [alias, id] of [
   ['Islas Canarias', '05'],
 ])
   regionNames.set(fold(alias), REGIONS.find((r) => r.id === id)!);
-// ICU's country names are local data; this performs no network lookup. Unknown
-// free text is not evidence of a foreign country (e.g. "N/A" or "desconocido").
-export const countryNames = new Map<string, string>();
-const countryLabels = ['es', 'en', 'fr', 'de', 'pt', 'it'].map(
-  (locale) =>
-    new Intl.DisplayNames([locale], { type: 'region', fallback: 'none' }),
-);
-for (let a = 65; a <= 90; a++)
-  for (let b = 65; b <= 90; b++) {
-    const code = String.fromCharCode(a, b);
-    if (
-      ['EU', 'EZ', 'UN', 'ZZ', 'XA', 'XB'].includes(code) ||
-      !countryLabels[0].of(code)
-    )
-      continue;
-    countryNames.set(code.toLowerCase(), code);
-    for (const label of countryLabels) {
-      const name = label.of(code);
-      if (name) countryNames.set(fold(name), code);
-    }
-  }
+// A checked-in catalogue keeps query-time and database capture identical on
+// Windows/Linux and across ICU upgrades. Unknown free text remains unresolved.
+export const countryNames = new Map<string, string>(COUNTRY_ALIASES);
 for (const alias of [
   'es',
   'esp',
