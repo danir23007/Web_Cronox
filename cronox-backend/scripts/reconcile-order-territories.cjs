@@ -1,8 +1,7 @@
 'use strict';
 // Dedicated data-only maintenance: no Nest app, payment calls, mail or workers.
 const fs = require('node:fs'),
-  path = require('node:path'),
-  vm = require('node:vm');
+  path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const backend = path.resolve(__dirname, '..');
 const production = process.argv.includes('--production'),
@@ -58,14 +57,7 @@ async function main() {
     ['show', 'HEAD:cronox-backend/src/admin/map/spain-geography.ts'],
     { cwd: backend, encoding: 'utf8' },
   );
-  const baseline = { exports: {}, Intl };
-  vm.runInNewContext(
-    require('typescript').transpileModule(original, {
-      compilerOptions: { module: 1 },
-    }).outputText,
-    baseline,
-  );
-  const before = baseline.exports.classifyShipping;
+  const before = require('./load-map-geography.cjs')(original).classifyShipping;
   try {
     const plan = await db.$transaction(
       async (tx) => {

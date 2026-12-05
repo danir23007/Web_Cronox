@@ -4,8 +4,7 @@ const path = require('node:path');
 const dir = path.resolve(__dirname, '../../cronox-front/assets/maps');
 // Load the shared INE names from repository source, without requiring a previous
 // backend build. This module has no I/O or runtime services.
-const geography = {};
-require('node:vm').runInNewContext(require('typescript').transpileModule(fs.readFileSync(path.resolve(__dirname, '../src/admin/map/spain-geography.ts'), 'utf8'), {compilerOptions:{module:require('typescript').ModuleKind.CommonJS}}).outputText, {exports:geography,Intl});
+const geography = require('./load-map-geography.cjs')();
 function build(province = false) {
 const geo = JSON.parse(fs.readFileSync(path.join(dir, province ? 'spain-provinces.geojson' : 'spain-communities.geojson'), 'utf8'));
 const names = ['Andalucía','Aragón','Principado de Asturias','Illes Balears','Canarias','Cantabria','Castilla y León','Castilla-La Mancha','Cataluña/Catalunya','Comunitat Valenciana','Extremadura','Galicia','Comunidad de Madrid','Región de Murcia','Comunidad Foral de Navarra','País Vasco/Euskadi','La Rioja','Ciudad Autónoma de Ceuta','Ciudad Autónoma de Melilla'];

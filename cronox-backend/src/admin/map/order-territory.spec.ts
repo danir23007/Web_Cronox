@@ -14,6 +14,9 @@ describe('Historical order territory', () => {
       jest.isolateModules(() => {
         const portable = require('./geography-sql');
         expect(portable.geographySql()).toBe(geographySql());
+        const buildCatalogue = require('../../../scripts/load-map-geography.cjs')();
+        expect(buildCatalogue.PROVINCES).toHaveLength(52);
+        expect(buildCatalogue.classifyShipping({country:'ES',state:'Oviedo',postalCode:'33009'})).toMatchObject({provinceId:'33',regionId:'03'});
       });
     } finally { displayNames.mockRestore(); }
   });

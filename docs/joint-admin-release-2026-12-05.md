@@ -28,3 +28,5 @@ Los resultados y el enlace del despliegue se comunicarán tras verificar su fina
 ## Ajuste detectado por el primer CI Linux
 
 El commit inicial `73ddea8c` pasó 3.835 pruebas y falló únicamente la correspondencia exacta del SQL territorial: `Intl.DisplayNames` devolvía alias de países diferentes según la versión de ICU del runner. Se fija el catálogo ya revisado de 1.206 alias como datos compartidos del proyecto. El clasificador y el generador SQL consumen ahora el mismo catálogo estable; la migración revisada conserva exactamente su contenido. Se mantiene la comprobación de correspondencia y se añade una prueba que deshabilita las consultas a ICU. No se había iniciado despliegue ni aplicado migraciones cuando se detectó el fallo.
+
+El segundo CI pasó 3.837 pruebas, incluidos los nuevos controles de ICU. El build detectó que el cargador VM del generador de mapas no resolvía la importación del catálogo. El generador y la vista previa territorial comparten ahora un cargador offline limitado al módulo de datos revisado. Se verifica también ese recorrido en la prueba de portabilidad y en el build completo. No se elimina ningún gate de CI.
