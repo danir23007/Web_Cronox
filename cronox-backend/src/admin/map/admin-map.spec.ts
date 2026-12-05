@@ -140,7 +140,6 @@ describe('Map geography', () => {
   it.each([
     [{ country: 'ES', zip: '28001', state: 'Barcelona' }, 'unknownSpain'],
     [{ country: 'ES', zip: '28001', postalCode: '08001' }, 'unknownSpain'],
-    [{ country: 'ES', zip: '28001', state: 'Atlantis' }, 'unknownSpain'],
     [{ country: 'France', zip: '28001' }, 'foreign'],
     [{ country: 'FR', zip: '28001', state: 'Madrid' }, 'foreign'],
     [{ zip: '28001' }, 'unresolved'],
@@ -158,6 +157,10 @@ describe('Map geography', () => {
     expect(
       classifyShipping({ zip: '08001', province: 'Barcelona' }),
     ).toMatchObject({ provinceId: '08', group: 'identified' }));
+  it('resolves a locality stored as province using the Spanish postal prefix without inventing a municipality',()=>{
+    expect(classifyShipping({country:'España',city:'Oviedo',state:'Oviedo',postalCode:'33009'})).toMatchObject({group:'identified',provinceId:'33',regionId:'03'});
+    expect(classifyShipping({country:'ES',province:'unrecognized text',postalCode:'01001'})).toMatchObject({group:'identified',provinceId:'01'});
+  });
 });
 
 describe('Map finance criteria', () => {
@@ -285,6 +288,7 @@ describe('Map aggregation, validation and permissions', () => {
       snapshot: order({ id: index + 1, providerRef: `pi_${index + 1}` }),
     }));
     const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
       afterSaleOperation: { findMany: jest.fn().mockResolvedValue([]) },
       registerSale: { findMany: jest.fn().mockResolvedValue([]) },
       pointSale:{findMany:jest.fn().mockResolvedValue([])},

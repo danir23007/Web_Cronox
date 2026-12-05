@@ -68,3 +68,8 @@
 @media(max-width:1050px) { .map-layout { grid-template-columns: 1fr; } .map-cards { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media(max-width:600px) { .map-panel { padding: 14px; } .map-cards { gap: 8px; } .map-card { padding: 15px; } .map-card strong { font-size: 23px; } .map-filters label { flex: 1 1 140px; } .map-filters select,.map-filters input { width: 100%; min-width: 0; } .map-exceptions-list { grid-template-columns: 1fr; } }
 @media(max-width:600px) { .map-root { padding: 12px; } .map-inset-label { font-size: 28px; } }
+.map-territory-dialog { max-width:min(520px,calc(100% - 32px)); padding:20px; border:1px solid var(--admin-border,#555); border-radius:12px; background:var(--admin-surface,#fff); color:var(--admin-text,#19202c); }
+.map-territory-dialog::backdrop { background:#0008; }
+.map-territory-dialog form,.map-territory-dialog label { display:grid; gap:12px; }
+.map-territory-dialog select { width:100%; min-width:0; }
+.map-detail td small { display:block; max-width:32ch; white-space:normal; }

@@ -13,6 +13,7 @@ describe('Map HTTP authorization and validation', () => {
   let app: INestApplication;
   const service = {
     getReport: jest.fn(async (query) => ({ range: query, regions: [] })),
+    correctTerritory:jest.fn(async(id,dto)=>({orderId:id,...dto})),
   };
   beforeAll(async () => {
     const module = await Test.createTestingModule({
@@ -43,6 +44,13 @@ describe('Map HTTP authorization and validation', () => {
   const url = '/admin/map?from=2026-10-01&to=2026-10-07';
   it('rejects an unauthenticated request', async () => {
     await request(app.getHttpServer()).get(url).expect(401);
+  });
+  it('protects territorial correction and validates its codes without accepting financial/address fields',async()=>{
+    const url='/admin/map/orders/49/territory',body={revision:1,group:'identified',provinceId:'33'};
+    await request(app.getHttpServer()).patch(url).send(body).expect(401);
+    for(const role of ['USER','FRIEND'])await request(app.getHttpServer()).patch(url).set('x-test-role',role).send(body).expect(403);
+    await request(app.getHttpServer()).patch(url).set('x-test-role','ADMIN').send(body).expect(200);
+    for(const input of [{...body,provinceId:'99'},{...body,revision:0},{...body,total:77},{...body,shippingAddr:{}}])await request(app.getHttpServer()).patch(url).set('x-test-role','ADMIN').send(input).expect(400);
   });
   it.each(['USER', 'FRIEND'])(
     'rejects %s on summary and paginated detail',

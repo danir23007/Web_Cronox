@@ -144,12 +144,37 @@
     });
     $('.map-regions-table tbody').innerHTML = rows.map(r => `<tr><td><button type="button" data-select="${r.id}" aria-pressed="${state.region === r.id}">${esc(r.name)}</button>${r.regionName ? `<small class="map-region-name">${esc(r.regionName)}</small>` : ''}</td><td>${number(r.orders)}</td><td>${number(r.units)}</td><td>${money(r.revenueCents)}</td><td>${profit(r)}</td><td>${percent(r)}</td></tr>`).join('');
   }
+  async function correctTerritory(orderId) {
+    const order=data.orders.find(order=>order.id===orderId);
+    if(!order?.territoryRevision)return;
+    const dialog=document.createElement('dialog');dialog.className='map-territory-dialog';
+    dialog.innerHTML=`<form><h2>Corregir destino del pedido #${orderId}</h2><p>Solo cambia la asignación del mapa. La dirección original, el pago y los importes se conservan.</p><label>Destino<select name="territory"><option value="unknownSpain">Sin asignar · España</option><option value="foreign">Fuera de España</option><option value="unresolved">Sin asignar · País sin identificar</option>${data.provinces.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label><p role="alert"></p><div><button type="button" data-cancel>Cancelar</button><button type="submit">Guardar corrección</button></div></form>`;
+    root.append(dialog);
+    dialog.querySelector('select').value=data.provinces.find(p=>p.name===order.province)?.id || (state.region==='foreign'?'foreign':state.region==='unresolved'?'unresolved':'unknownSpain');
+    const close=()=>{dialog.close();dialog.remove();};
+    dialog.querySelector('[data-cancel]').onclick=close;
+    dialog.addEventListener('cancel',event=>{event.preventDefault();close();});
+    dialog.querySelector('form').onsubmit=async event=>{
+      event.preventDefault();const button=dialog.querySelector('[type=submit]');button.disabled=true;
+      const selected=dialog.querySelector('select').value;
+      try {
+        const response=await fetch((window.CRONOX_API?.API_BASE||'')+`/api/admin/map/orders/${orderId}/territory`,{
+          method:'PATCH',credentials:'include',cache:'no-store',headers:{...(await window.CRONOX_API.getCsrfHeaders()),'Content-Type':'application/json'},
+          body:JSON.stringify({revision:order.territoryRevision,group:/^\d{2}$/.test(selected)?'identified':selected,...(/^\d{2}$/.test(selected)?{provinceId:selected}:{})}),
+        });
+        const result=await response.json();if(!response.ok)throw Error(result.message||'No se pudo guardar la corrección.');
+        close();try{localStorage.setItem('cronox:statistics-revision',Date.now()+':'+crypto.randomUUID());}catch{}
+        window.dispatchEvent(new Event('cronox:sale-points-changed'));
+      }catch(error){dialog.querySelector('[role=alert]').textContent=error.message;button.disabled=false;}
+    };
+    dialog.showModal();
+  }
   function renderDetail() {
     const r = [...territories(),...data.groups,...(data.communityOnly || [])].find(r => r.id === state.region), panel = $('.map-detail');
     panel.hidden = !r;
     if (!r) { panel.replaceChildren(); return; }
     panel.innerHTML = `<h2>${esc(r.name)}</h2>${r.regionName ? `<p>${esc(r.regionName)}</p>` : ''}${r.unassignedProvince?.orders ? `<p>Provincia sin identificar: ${number(r.unassignedProvince.orders)} ventas/pedidos · ${number(r.unassignedProvince.units)} unidades · ${money(r.unassignedProvince.revenueCents)}</p>` : ''}${r.provinces ? `<div class="map-scroll"><table><caption>Desglose por provincias</caption><thead><tr><th scope="col">Provincia</th><th scope="col">Ventas/pedidos</th><th scope="col">Unidades netas</th><th scope="col">Facturación</th><th scope="col">Beneficio neto</th></tr></thead><tbody>${r.provinces.map(p => `<tr><td>${esc(p.name)}</td><td>${number(p.orders)}</td><td>${number(p.units)}</td><td>${money(p.revenueCents)}</td><td>${profit(p)}</td></tr>`).join('')}</tbody></table></div>` : ''}
-      <div class="map-scroll"><table><caption>Pedidos web y movimientos físicos de este territorio</caption><thead><tr><th scope="col">Operación</th><th scope="col">Fecha de venta / movimiento</th><th scope="col">Provincia</th><th scope="col">Unidades netas</th><th scope="col">Facturación</th><th scope="col">Beneficio neto</th></tr></thead><tbody>${data.orders.map(o => `<tr><td>${o.pointId ? `<button type="button" data-point="${esc(o.pointId)}">${esc(o.pointName)} ↗</button>` : o.available ? `<button type="button" data-order="${o.id}" aria-label="Abrir detalle del pedido ${o.id}">#${o.id} ↗</button>` : `#${o.id} (archivado)`}</td><td>${esc(new Date(o.paidAt).toLocaleString('es-ES',{timeZone:'Europe/Madrid', dateStyle:'short', timeStyle:'short'}))}</td><td>${esc(o.province || 'Sin identificar')}</td><td>${number(o.units)}</td><td>${money(o.revenueCents)}</td><td>${profit(o)}</td></tr>`).join('') || '<tr><td colspan="6">No hay operaciones en este territorio y período.</td></tr>'}</tbody></table></div>
+      <div class="map-scroll"><table><caption>Pedidos web y movimientos físicos de este territorio</caption><thead><tr><th scope="col">Operación</th><th scope="col">Fecha de venta / movimiento</th><th scope="col">Provincia</th><th scope="col">Unidades netas</th><th scope="col">Facturación</th><th scope="col">Beneficio neto</th></tr></thead><tbody>${data.orders.map(o => `<tr><td>${o.pointId ? `<button type="button" data-point="${esc(o.pointId)}">${esc(o.pointName)} ↗</button>` : o.available ? `<button type="button" data-order="${o.id}" aria-label="Abrir detalle del pedido ${o.id}">#${o.id} ↗</button>` : `#${o.id} (archivado)`}</td><td>${esc(new Date(o.paidAt).toLocaleString('es-ES',{timeZone:'Europe/Madrid', dateStyle:'short', timeStyle:'short'}))}</td><td>${esc(o.province || 'Sin asignar')}${o.territorialReason ? `<small>${esc(o.territorialReason)}</small>` : ''}${o.territoryRevision ? `<button type="button" data-territory="${o.id}">Corregir destino</button>` : ''}</td><td>${number(o.units)}</td><td>${money(o.revenueCents)}</td><td>${profit(o)}</td></tr>`).join('') || '<tr><td colspan="6">No hay operaciones en este territorio y período.</td></tr>'}</tbody></table></div>
       <div class="map-pagination"><button type="button" data-page="-1" ${state.page <= 1 ? 'disabled' : ''}>Anterior</button><span>Página ${data.pagination.page} de ${data.pagination.pages} · ${number(data.pagination.total)} registros</span><button type="button" data-page="1" ${state.page >= data.pagination.pages ? 'disabled' : ''}>Siguiente</button></div>`;
   }
   function paintMap() {
@@ -230,6 +255,7 @@
   $('[data-map-retry]').addEventListener('click', loadCartography);
   root.addEventListener('click', e => {
     const target = e.target.closest('button'); if (!target) return;
+    if (target.dataset.territory) void correctTerritory(Number(target.dataset.territory));
     if (target.dataset.select) select(target.dataset.select);
     if (target.dataset.zoom !== undefined) {
       zoom = Number(target.dataset.zoom) === 0 ? 1 : Math.max(1, Math.min(4, zoom + Number(target.dataset.zoom) * .5));
@@ -256,8 +282,9 @@
     state.page = Math.max(1, Math.min(1000000, Math.floor(Number(params.get('page')) || 1)));
     syncInputs(); request();
   }};
-  const refreshChanged=()=>{if(!root.closest('section')?.hidden)request();};
+  const refreshChanged=()=>{if(!document.hidden&&!root.closest('section')?.hidden)request();};
   window.addEventListener('cronox:sale-points-changed',refreshChanged);
+  window.addEventListener('cronox:statistics-refresh',refreshChanged);
   window.addEventListener('storage',e=>{if(e.key==='cronox:statistics-revision')refreshChanged();});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshChanged();});
   syncInputs(); syncDivision();

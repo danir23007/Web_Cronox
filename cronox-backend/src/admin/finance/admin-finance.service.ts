@@ -5,11 +5,13 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { FinanceQuery } from './admin-finance.controller';
-import { calculateFinance, FinanceEvent, FinanceOrder, madridDate, madridMidnight, nextDate, sortProducts, validateRange } from './financial-calculations';
+import { calculateFinance, FinanceEvent, FinanceOrder, financePaymentDate, madridDate, sortProducts, validateRange } from './financial-calculations';
 import { calculatePoints } from '../points/point-calculations';
 import { mergePartialAmounts } from '../points/point-partial-cost';
 import { pointLedger, pointOrderIds } from '../points/point-report';
 import { archiveUtcDate } from './historical-cost';
+import { financePeriodCandidates } from './finance-period-candidates';
+import { addOrderPayments, addPointPayments, emptyPayments, orderPaymentCategories } from './payment-breakdown';
 
 @Injectable()
 export class AdminFinanceService {
@@ -34,11 +36,12 @@ export class AdminFinanceService {
       };
       let cursor = 0;
       const linkedOrders=await pointOrderIds(tx);
+      const periodCandidates=await financePeriodCandidates(tx,query.from,query.to);
       let salesCount = 0;
+      const registerPayments = emptyPayments();
       while (query.source !== 'points' && !query.pointId) {
         const batch = await tx.financeArchive.findMany({
-          where: { currency: query.currency, orderId: { gt: cursor }, paidDate: { lte: new Date(query.to) },
-            OR: [{ lastDate: { gte: new Date(query.from) } }, { uncertain: true }] },
+          where: { currency: query.currency, orderId: { gt: cursor }, ...periodCandidates },
           orderBy: { orderId: 'asc' }, take: 200,
         });
         if (!batch.length) break;
@@ -54,14 +57,15 @@ export class AdminFinanceService {
           });
           return order;
         }).filter(order=>!linkedOrders.has(order.id)).filter(countsInStatistics).filter(order => !query.source || query.source === 'all' || (query.source === 'manual' ? order.source === 'IN_PERSON_ADMIN' : order.source === 'ONLINE'));
-        salesCount += orders.filter(order => {
-          const success = eventRows.find(event => event.paymentIntentId === order.providerRef && (event.snapshot as unknown as FinanceEvent).type === 'payment_intent.succeeded');
-          const date = madridDate(order.source === 'IN_PERSON_ADMIN' ? order.purchasedAt ?? order.createdAt : order.paidAt ?? success?.occurredAt ?? order.purchasedAt ?? order.createdAt);
-          return date >= query.from && date <= query.to;
-        }).length;
         const events = eventRows.map(row => ({ ...(row.snapshot as unknown as FinanceEvent), occurredAt: row.occurredAt }));
         const valuedOrders = await Promise.all(orders.map(order => applyOrderHistoricalCosts(tx, order)));
         const afterSales = await attachAfterSales(tx,valuedOrders,events);
+        const categories = await orderPaymentCategories(tx, afterSales.orders);
+        addOrderPayments(registerPayments, afterSales.orders, afterSales.events, categories, query.from, query.to);
+        salesCount += afterSales.orders.filter(order => {
+          const date = financePaymentDate(order, afterSales.events);
+          return date && madridDate(date) >= query.from && madridDate(date) <= query.to;
+        }).length;
         const partial = calculateFinance(afterSales.orders, afterSales.events, query.from, query.to, query.aggregation);
         merge(result.totals, partial.totals);
         partial.buckets.forEach((bucket, i) => merge(result.buckets[i], bucket));
@@ -81,19 +85,14 @@ export class AdminFinanceService {
         }
       }
       salesCount += external.totals.salesCount;
+      addPointPayments(registerPayments, entries, query.from, query.to);
       result.products = [...products.values()]; result.warnings = [...warnings];
       const points = await tx.salePoint.findMany({ select: { id: true, name: true, archived: true }, orderBy: { name: 'asc' } });
       const currencies = await tx.financeArchive.findMany({ distinct: ['currency'], select: { currency: true } });
-      const confirmed= query.source==='web' ? [] : await tx.registerSale.findMany({
-        where:{confirmedAt:{gte:madridMidnight(query.from),lt:madridMidnight(nextDate(query.to))},
-          ...(query.pointId?{pointId:query.pointId}:query.source==='points'?{pointId:{not:null}}:query.source==='manual'?{pointId:null}:{}),
-          order:{currency:query.currency,status:{in:['PAID','PROCESSING','SHIPPED','DELIVERED','DISPUTED']},excludedFromStatistics:false}},
-        select:{paymentMethod:true,order:{select:{total:true}}},
-      });
-      const registerPayments=['EXTERNAL_STRIPE','BIZUM','CASH'].map(method=>({
-        method,salesCount:confirmed.filter(s=>s.paymentMethod===method).length,
-        totalCents:confirmed.filter(s=>s.paymentMethod===method).reduce((n,s)=>n+new Prisma.Decimal(s.order.total).mul(100).toNumber(),0),
-      }));
+      const classifiedCount = registerPayments.reduce((n,row) => n + row.salesCount,0);
+      const classifiedRevenue = registerPayments.some(row => row.totalCents === null) ? null : registerPayments.reduce((n,row) => n + row.totalCents!,0);
+      if (classifiedCount !== salesCount || classifiedRevenue !== result.totals.revenueCents)
+        throw new Error('PAYMENT_BREAKDOWN_RECONCILIATION_FAILED');
       return { result, currencies, points, externalTotals: external.totals, salesCount, registerPayments };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, timeout: 60000 });
     const search = query.search.trim().toLocaleLowerCase('es');
@@ -102,7 +101,7 @@ export class AdminFinanceService {
     const pageSize = 25;
     const page = Math.min(query.page, Math.max(1, Math.ceil(sorted.length / pageSize)));
     return {
-      ...result, registerPayments, products: sorted.slice((page - 1) * pageSize, page * pageSize),
+      ...result, registerPayments, paymentBasis: 'PRODUCT_REVENUE_NET_EXCLUDING_SHIPPING', paymentReconciliation: { salesCount, revenueCents: result.totals.revenueCents, salesCountDifference: 0, revenueDifferenceCents: result.totals.revenueCents === null ? null : 0 }, products: sorted.slice((page - 1) * pageSize, page * pageSize),
       points, source: query.source ?? 'all', pointId: query.pointId ?? null, salesCount, externalTotals,
       topProducts: sortProducts(result.products.filter(product => product.revenueCents !== null && product.revenueCents > 0), 'revenue', 'desc').slice(0, 5),
       pagination: { page, pageSize, total: sorted.length, pages: Math.max(1, Math.ceil(sorted.length / pageSize)) },

@@ -52,7 +52,7 @@ describe('fixed Admin backend pagination defaults', () => {
       },
       $transaction: jest.fn(transaction),
     };
-    await new AdminPromoCodesService(promoPrisma as never).list({});
+    await new AdminPromoCodesService(promoPrisma as never, {} as never).list({});
     expect(promoPrisma.promoCode.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ skip: 0, take: 50 }),
     );

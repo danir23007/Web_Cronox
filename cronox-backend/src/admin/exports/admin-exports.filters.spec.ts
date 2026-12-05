@@ -212,6 +212,7 @@ describe('Admin export filter mapping', () => {
         where: {
           code: { contains: 'OTOÑO 20', mode: 'insensitive' },
           isActive: false,
+          deletedAt: null,
         },
       }),
     );

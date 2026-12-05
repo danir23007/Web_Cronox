@@ -68,6 +68,11 @@
     .chip--red { background: #2a1010; color: #f28b82; border-color: #3a1717; }
     .chip--gray { background: #1a1a24; color: #9aa0ad; border-color: #2a2a38; }
     .actions { display: flex; gap: 8px; }
+    #section-codes .code-actions { flex-wrap: nowrap; }
+    #section-codes table { min-width: 760px; }
+    @media (max-width: 720px) {
+      #section-codes .code-table-scroll::before { content: 'Desliza la tabla para ver las acciones →'; display: block; position: sticky; left: 0; padding: 8px 0; color: inherit; font-size: 12px; }
+    }
     .empty { color: #9aa0ad; margin: 12px 0 0; }
     .message { margin-bottom: 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid transparent; display: none; }
     .message.show { display: block; }
@@ -287,8 +292,8 @@
   <link rel="shortcut icon" type="image/png" href="/favicon.png?v=4">
   <link rel="apple-touch-icon" href="/favicon.png?v=4">
   <meta name="theme-color" content="#000000">
-  <link rel="stylesheet" href="assets/admin-shell.css?v=12">
-  <link rel="stylesheet" href="assets/admin-map.css?v=5">
+  <link rel="stylesheet" href="assets/admin-shell.css?v=13">
+  <link rel="stylesheet" href="assets/admin-map.css?v=6">
   <link rel="stylesheet" href="assets/admin-live-stats.css?v=1">
   <link rel="stylesheet" href="/assets/admin-theme.css?v=1">
   <link rel="stylesheet" href="assets/category-controls.css?v=2">
@@ -1752,7 +1757,7 @@
         </select>
       </div>
       <div id="codesMessage" class="message" role="status" aria-live="polite"></div>
-      <div style="overflow-x: auto;">
+      <div class="code-table-scroll" style="overflow-x: auto;" tabindex="0" role="region" aria-label="Tabla de códigos con desplazamiento horizontal">
         <table aria-describedby="title-codes">
           <thead>
             <tr>
@@ -1931,6 +1936,18 @@
         </div>
       </form>
       <details id="editionHistory" hidden><summary>Histórico, informes y conciliación</summary><section id="productLots" aria-label="Histórico de lotes" hidden></section></details>
+    </div>
+  </div>
+
+  <div class="modal" id="deleteCodeModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="deleteCodeTitle" aria-describedby="deleteCodeDescription">
+    <div class="modal-box" style="width:min(520px, 100%);">
+      <h3 id="deleteCodeTitle" style="margin-top:0;">Eliminar código</h3>
+      <p id="deleteCodeDescription"></p>
+      <p id="deleteCodeError" class="error" role="alert"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="deleteCodeCancel">Cancelar</button>
+        <button type="button" class="btn danger" id="deleteCodeConfirm">Eliminar</button>
+      </div>
     </div>
   </div>
 
@@ -2250,13 +2267,13 @@
   <script src="assets/account-state.js?v=1"></script>
   <link rel="stylesheet" href="assets/admin-register.css?v=5">
   <script src="assets/admin-register-camera.js?v=2"></script>
-  <script src="assets/admin-after-sales.js?v=2"></script>
-  <script src="assets/admin-register.js?v=8"></script>
+  <script src="assets/admin-after-sales.js?v=3"></script>
+  <script src="assets/admin-register.js?v=9"></script>
   <script src="assets/admin-navigation.js?v=4"></script>
   <script src="assets/admin-shell.js?v=12"></script>
-  <script src="assets/admin-finance.js?v=register-5"></script>
+  <script src="assets/admin-finance.js?v=payments-1"></script>
   <script src="assets/admin-points.js?v=11"></script>
-  <script src="assets/admin-map.js?v=6"></script>
+  <script src="assets/admin-map.js?v=7"></script>
   <link rel="stylesheet" href="assets/admin-visitors.css?v=1">
   <script src="assets/admin-visitors.js?v=3"></script>
   <script src="assets/admin-live-stats.js?v=2"></script>
@@ -2268,7 +2285,7 @@
   <script src="assets/admin-lots.js?v=2"></script>
   <script src="assets/admin-labels.js?v=9"></script>
   <script src="assets/admin-editions.js?v=5"></script>
-  <script src="assets/admin.js?v=30"></script>
+  <script src="assets/admin.js?v=32"></script>
   <script src="assets/admin-qr-events.js?v=3"></script>
   <script src="assets/admin-inventory.js?v=2"></script>
   <script src="assets/admin-waitlist.js?v=3"></script>

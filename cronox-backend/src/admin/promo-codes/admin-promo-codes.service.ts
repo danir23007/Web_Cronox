@@ -12,10 +12,14 @@ import {
 } from './dto/admin-promo-code.dto';
 import { ADMIN_PAGE_SIZES } from '../admin-pagination.constants';
 import { welcomeCodeOrigin } from '../../newsletter/welcome-code-origin';
+import { CheckoutReservationCleanupService } from '../../payments/checkout-reservation-cleanup.service';
 
 @Injectable()
 export class AdminPromoCodesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly checkoutCleanup: CheckoutReservationCleanupService,
+  ) {}
 
   async list(query: AdminPromoCodeQueryDto) {
     const page = query.page ?? 1;
@@ -26,7 +30,7 @@ export class AdminPromoCodesService {
     const skip = (page - 1) * limit;
 
     // Origin is the persisted welcome-code relation, never a code pattern/value.
-    const where: Prisma.PromoCodeWhereInput = { NOT: welcomeCodeOrigin };
+    const where: Prisma.PromoCodeWhereInput = { deletedAt: null, NOT: welcomeCodeOrigin };
 
     if (query.search?.trim()) {
       const term = query.search.trim();
@@ -115,7 +119,7 @@ export class AdminPromoCodesService {
 
     try {
       const updated = await this.prisma.promoCode.update({
-        where: { id },
+        where: { id, deletedAt: null },
         data,
       });
 
@@ -131,7 +135,7 @@ export class AdminPromoCodesService {
           throw new ConflictException('El código ya existe');
         }
         if (error.code === 'P2025') {
-          throw new NotFoundException('PromoCode not found');
+          throw new NotFoundException('El código no existe o se ha eliminado.');
         }
       }
       throw error;
@@ -139,23 +143,31 @@ export class AdminPromoCodesService {
   }
 
   async softDelete(id: number, adminId?: number) {
-    const updated = await this.prisma.promoCode
-      .update({
-        where: { id },
-        data: { isActive: false },
-      })
-      .catch((error) => {
-        if (
-          error instanceof Prisma.PrismaClientKnownRequestError &&
-          error.code === 'P2025'
-        ) {
-          throw new NotFoundException('PromoCode not found');
-        }
-        throw error;
+    // Keep the unique code and all historical relations, including old snapshots.
+    // Never replay purchase effects or rewrite an order's applied discount.
+    const deleted = await this.prisma.$transaction(async tx => {
+      const changed = await tx.promoCode.updateMany({
+        where: { id, deletedAt: null },
+        data: { isActive: false, deletedAt: new Date() },
       });
-
-    await this.recordAudit('promo.disable', { promoCodeId: id }, adminId);
-    return updated;
+      const code = await tx.promoCode.findUnique({ where: { id } });
+      if (!code) throw new NotFoundException('Código no encontrado.');
+      if (changed.count) await tx.auditLog.create({ data: {
+        actorId: adminId ?? null, action: 'promo.delete',
+        metadata: { promoCodeId: id, code: code.code },
+      } });
+      return code;
+    });
+    // The persistent tombstone also feeds the existing worker after a crash or
+    // provider failure. Never release inventory before Stripe confirms cancel.
+    const pending = await this.prisma.checkoutSnapshot.findMany({ where: {
+      OR: [{ promoCodeId: id }, { promoCodeCode: deleted.code }],
+      AND: [{ OR: [{ orderId: null }, { status: 'BANK_TRANSFER_PENDING' }] }],
+      status: { in: ['RESERVED', 'PAYMENT_INTENT_CREATING', 'PAYMENT_BOUND', 'REPLACEMENT_PENDING', 'MISSING_RECOVERY_PENDING', 'BANK_TRANSFER_PENDING'] },
+    }, select: { id: true } });
+    for (let offset = 0; offset < pending.length; offset += 8)
+      await Promise.all(pending.slice(offset, offset + 8).map(row => this.checkoutCleanup.reconcile(row.id)));
+    return { id, deleted: true };
   }
 
   private normalizeCode(code?: string | null) {

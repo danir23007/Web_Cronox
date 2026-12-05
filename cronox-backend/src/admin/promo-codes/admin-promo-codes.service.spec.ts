@@ -17,7 +17,7 @@ describe('AdminPromoCodesService single-use setting', () => {
       auditLog: { create: jest.fn().mockResolvedValue({ id: 1 }) },
       $transaction: jest.fn(),
     };
-    service = new AdminPromoCodesService(prisma as PrismaService);
+    service = new AdminPromoCodesService(prisma as PrismaService, { reconcile: jest.fn() } as any);
   });
 
   it.each([
@@ -46,13 +46,13 @@ describe('AdminPromoCodesService single-use setting', () => {
   it('persists the setting when an administrator edits a code', async () => {
     await service.update(1, { singleUsePerUser: true });
     expect(prisma.promoCode.update).toHaveBeenLastCalledWith({
-      where: { id: 1 },
+      where: { id: 1, deletedAt: null },
       data: { singleUsePerUser: true },
     });
 
     await service.update(1, { singleUsePerUser: false });
     expect(prisma.promoCode.update).toHaveBeenLastCalledWith({
-      where: { id: 1 },
+      where: { id: 1, deletedAt: null },
       data: { singleUsePerUser: false },
     });
   });

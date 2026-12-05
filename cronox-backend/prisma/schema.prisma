@@ -1860,6 +1860,7 @@ model AfterSaleOperation {
   lines Json
   receipt Json
   @@index([orderId,occurredAt])
+  @@index([occurredAt,orderId])
   @@index([userId,occurredAt])
 }
 
@@ -2072,6 +2073,7 @@ model AccountWelcomeBenefit {
 }
 
 model PromoCode {
+  deletedAt            DateTime?
   welcomeBenefit AccountWelcomeBenefit?
   firstOrderOnly       Boolean                @default(false)
   newsletterSubscription NewsletterSubscription?

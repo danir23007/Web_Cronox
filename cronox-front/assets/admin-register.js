@@ -294,6 +294,8 @@
       "<h3>VENTA REGISTRADA</h3><p>La compra ha quedado registrada y entregada.</p>";
     drawTicket();
     notice("VENTA REGISTRADA · Pedido #" + result.orderId);
+    window.dispatchEvent(new Event('cronox:statistics-refresh'));
+    try { localStorage.setItem('cronox:statistics-revision', Date.now() + ':' + crypto.randomUUID()); } catch {}
   }
   async function registerSale(recover = false) {
     if (recording || sale) return;

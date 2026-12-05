@@ -10,7 +10,7 @@ export const pointEntryIncluded = (entry: { sale?: { order?: { source: string; e
 // logically deleted points remain included; only the live operational list hides them.
 export async function pointLedger(tx: Prisma.TransactionClient, from: string, to: string, pointId?: string) {
   const entries = await tx.pointEntry.findMany({where:{pointId,occurredAt:{gte:madridMidnight(from),lt:madridMidnight(nextDate(to))}},
-    include:{point:true,sale:{select:{orderId:true,order:{select:{source:true,excludedFromStatistics:true}}}}},
+    include:{point:true,sale:{select:{orderId:true,state:true,order:{select:{source:true,excludedFromStatistics:true}}}}},
     orderBy:[{occurredAt:'asc'},{id:'asc'}]});
   return applyPointCostRevisions(tx, entries.filter(pointEntryIncluded));
 }

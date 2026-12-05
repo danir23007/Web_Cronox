@@ -116,6 +116,7 @@ export class BankTransferService {
     const snapshot = await this.orders.getOwnedBankTransferSnapshot(
       owner,
       paymentIntentId,
+      true,
     );
     if (
       snapshot.order?.status === 'CANCELLED' &&

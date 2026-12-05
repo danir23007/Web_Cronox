@@ -27,6 +27,6 @@ import { CheckoutPresenceController } from './checkout-presence.controller';
     CheckoutReservationCleanupService,
     StripeWebhookRecoveryService,
   ],
-  exports: [StripeService],
+  exports: [StripeService, CheckoutReservationCleanupService],
 })
 export class PaymentsModule {}

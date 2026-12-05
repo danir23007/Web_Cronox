@@ -56,6 +56,7 @@ const report = (from = '2026-10-01', to = '2026-10-07', orders = 1) => ({
 });
 function setup() {
   const dom = new JSDOM('<div id="adminMap"></div>', {
+    pretendToBeVisual:true,
     runScripts: 'outside-only',
     url: 'https://cronox.test/admin.html#section-map?from=2026-10-01&to=2026-10-07&division=communities',
   });
@@ -74,6 +75,11 @@ function setup() {
   return { dom, w, requests, $: (s: string) => w.document.querySelector(s) };
 }
 describe('Map frontend synchronization and accessible states', () => {
+  it('uses the existing admin heartbeat to refresh a visible map',async()=>{
+    const {dom,w,requests}=setup();w.CRONOX_MAP.load();await flush();
+    const count=requests.length;w.dispatchEvent(new w.Event('cronox:statistics-refresh'));await flush();
+    expect(requests.length).toBe(count+1);dom.window.close();
+  });
   it('offers net profit, shows negative amounts consistently and refreshes after a point change',async()=>{
     const {dom,w,requests,$}=setup();try{
       w.location.hash='#section-map?metric=profitCents&division=provinces';w.CRONOX_MAP.load();await flush();

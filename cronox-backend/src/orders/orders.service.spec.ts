@@ -1676,6 +1676,18 @@ describe('OrdersService checkout reservations', () => {
       expect(prisma.promoCodeRedemption.findFirst).not.toHaveBeenCalled();
     });
 
+    it('rejects a deleted promo but preserves usage when a verified payment wins cancellation', async () => {
+      const promo = availablePromo({ isActive: false, deletedAt: new Date() });
+      await expect((service as any).validatePromoAvailability(promo)).resolves.toMatchObject({ valid: false });
+      prisma.promoCode.findFirst.mockResolvedValue(promo);
+      await expect((service as any).assertSnapshotPromoAllowed({ promoCodeId: promo.id })).rejects.toThrow('El código se ha eliminado');
+      prisma.promoCode.findUnique.mockResolvedValue(promo);
+      prisma.promoCode.updateMany.mockResolvedValue({ count: 1 });
+      await (service as any).handlePromoUsageOnPaid(prisma, paidOrder(), 'PENDING');
+      expect(prisma.promoCode.updateMany).toHaveBeenCalledWith({ where: { id: 41 }, data: { usageCount: { increment: 1 } } });
+      expect(prisma.promoCodeRedemption.create).toHaveBeenCalledWith({ data: { promoCodeId: 41, userId: 7, orderId: 501 } });
+    });
+
     it('records a restricted redemption only when an order becomes paid', async () => {
       prisma.promoCode.findUnique.mockResolvedValue(availablePromo());
       prisma.promoCodeRedemption.findFirst.mockResolvedValue(null);

@@ -24,6 +24,14 @@
   const thumbnail = product => safeImage(product.imageUrl) ? `<img class="finance-thumb" src="${esc(safeImage(product.imageUrl))}" alt="" loading="lazy">` : '<span class="finance-thumb" aria-hidden="true">CR</span>';
   const amountCell = (value, money) => value === null ? '<span class="finance-unknown" title="Faltan datos históricos fiables">No disponible</span>' : esc(money(value));
 
+  function paymentCard(report, money) {
+    const labels = [['EXTERNAL_STRIPE','Tarjeta · Stripe'],['BIZUM','Bizum'],['CASH','Efectivo'],['OTHER','Otros']];
+    return `<section class="finance-card finance-payments"><h2>CAJA por método de pago</h2><p>Facturación neta de productos, sin envío. Incluye descuentos y devoluciones. Ventas por fecha de cobro; ajustes por fecha del movimiento. Cada venta cuenta una vez, aunque tenga varios artículos. Los reembolsos no añaden ventas.</p><div class="finance-list">${labels.map(([method,label]) => {
+      const row = report.registerPayments.find(row => row.method === method) || { salesCount:0, totalCents:0 };
+      return `<div class="finance-row" data-payment-method="${method}"><strong>${esc(label)}</strong><span>${row.salesCount} ${row.salesCount === 1 ? 'venta' : 'ventas'} · ${esc(money(row.totalCents))}</span></div>`;
+    }).join('')}</div></section>`;
+  }
+
   function urlFor(page, state) {
     const params = new URLSearchParams();
     Object.entries(state).forEach(([key, value]) => params.set(key, String(value)));
@@ -205,7 +213,15 @@
       root.querySelectorAll('[data-page]').forEach(button => button.addEventListener('click', () => navigate(page, { page:Number(button.dataset.page) })));
       if (instance.restoreSearch) { search.focus(); try { search.setSelectionRange(instance.restoreSearch.position, instance.restoreSearch.position); } catch {} instance.restoreSearch = null; }
     }
-    if (report.registerPayments) content.insertAdjacentHTML('afterbegin', `<section class="finance-card"><h2>CAJA por método de pago</h2><div class="finance-list">${report.registerPayments.map(row=>`<div class="finance-row"><strong>${esc(({EXTERNAL_STRIPE:'Tarjeta · Stripe',BIZUM:'Bizum',CASH:'Efectivo'})[row.method])}</strong><span>${row.salesCount} ventas · ${esc(money(row.totalCents))}</span></div>`).join('')}</div></section>`);
+    if (page === 'money') {
+      const summary = content.querySelector('.finance-card');
+      // The accounting explanation belongs to period results, before CAJA.
+      const notice = content.querySelector('.finance-notice');
+      if (notice) summary.append(notice);
+      const warning = content.querySelector('.finance-warning');
+      if (warning) summary.append(warning);
+      if (report.registerPayments) summary.insertAdjacentHTML('afterend', paymentCard(report, money));
+    } else if (report.registerPayments) content.insertAdjacentHTML('beforeend', paymentCard(report, money));
     if (report.externalTotals) content.insertAdjacentHTML('afterbegin', `<p class="finance-notice">${report.salesCount} ventas · ${report.totals.unitsSold - report.totals.unitsReturned} unidades netas · Comisiones de puntos: ${esc(money(report.externalTotals.commissionCents))} · Gastos fijos de puntos: ${esc(money(report.externalTotals.fixedExpenseCents))}. Contribución por producto sin repartir gastos fijos.</p>`);
     content.insertAdjacentHTML('beforeend', `<details class="finance-card"><summary>Calendario de resultados · Europe/Madrid</summary><div class="finance-table-wrap"><table class="finance-table"><thead><tr><th>Fecha</th><th>Facturación</th><th>Beneficio neto</th></tr></thead><tbody>${report.buckets.map(bucket => `<tr><td>${esc(bucket.date)}</td><td>${amountCell(bucket.revenueCents,money)}</td><td>${esc(costMoney(bucket, 'profitCents', money))}</td></tr>`).join('')}</tbody></table></div></details>`);
     content.setAttribute('aria-busy','false');
@@ -245,4 +261,12 @@
     }
   }
   window.CRONOX_FINANCE = { load, DatePicker, drawChart, costMoney };
+  const refreshVisible = () => {
+    if (document.hidden) return;
+    for (const [page,instance] of instances) if (instance.root && !instance.root.closest('section')?.hidden) void load(page);
+  };
+  window.addEventListener('cronox:statistics-refresh',refreshVisible);
+  window.addEventListener('cronox:sale-points-changed',refreshVisible);
+  window.addEventListener('storage',event=>{if(event.key==='cronox:statistics-revision')refreshVisible();});
+  document.addEventListener('visibilitychange',refreshVisible);
 })();

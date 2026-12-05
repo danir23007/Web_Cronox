@@ -818,7 +818,7 @@ export class AdminExportsService {
   private async promoCodes(
     query: AdminExportQueryDto,
   ): Promise<ExcelSheetDefinition[]> {
-    const where: Prisma.PromoCodeWhereInput = {};
+    const where: Prisma.PromoCodeWhereInput = { deletedAt: null };
     if (query.q || query.search)
       where.code = { contains: query.q || query.search, mode: 'insensitive' };
     if (query.isActive) where.isActive = query.isActive === 'true';

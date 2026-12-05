@@ -5,7 +5,7 @@ import { blackFridayDiscountPolicy, BLACK_FRIDAY_START, BLACK_FRIDAY_END, BLACK_
 function fixture() {
   const settings = { startsAt: new Date(BLACK_FRIDAY_START), endsAt: new Date(BLACK_FRIDAY_END), enabled: false };
   const promo = { id: 1, code: 'SAVE', type: 'PERCENT', value: 10, startsAt: null, expiresAt: null, isActive: true, singleUsePerUser: false, usageLimit: 100, usageCount: 0 };
-  const db: any = { blackFridaySettings: { findUnique: jest.fn().mockResolvedValue(settings) }, promoCode: { findFirst: jest.fn().mockResolvedValue(promo), updateMany: jest.fn() }, promoCodeRedemption: { create: jest.fn() },
+  const db: any = { blackFridaySettings: { findUnique: jest.fn().mockResolvedValue(settings) }, promoCode: { findMany: jest.fn().mockResolvedValue([]), findFirst: jest.fn().mockResolvedValue(promo), updateMany: jest.fn() }, promoCodeRedemption: { create: jest.fn() },
     checkoutSnapshot: { findMany: jest.fn().mockResolvedValue([]) } };
   const method = { id: 1, code: 'STANDARD', label: 'Estándar', priceCents: 0, amountCents: 0 };
   const cart: any = { id: 1, userId: 5, updatedAt: new Date(), items: [{ id: 1, variantId: 1, qty: 1, priceAtAdd: 5000,

@@ -12,6 +12,7 @@ describe('Archived finance reports', () => {
     } }));
     const findMany = jest.fn(({where,select}) => select ? [{currency:'EUR'}] : archives.filter(row => row.orderId > where.orderId.gt).slice(0,200));
     const tx = {
+      order:{findMany:jest.fn().mockResolvedValue([])},
       registerSale:{findMany:jest.fn().mockResolvedValue([])},
       afterSaleOperation:{findMany:jest.fn().mockResolvedValue([])},
       pointSale:{findMany:jest.fn().mockResolvedValue([])},
@@ -28,5 +29,6 @@ describe('Archived finance reports', () => {
     expect(result.buckets.map(bucket => bucket.revenueCents)).toEqual([0,40100,0]);
     expect(result.recentOrders).toHaveLength(5);
     expect(result.topProducts).toEqual(result.products);
+    expect(result.registerPayments.find(row=>row.method==='OTHER')).toMatchObject({salesCount:401,totalCents:40100});
   });
 });

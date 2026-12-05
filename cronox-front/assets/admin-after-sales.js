@@ -322,6 +322,8 @@
         "El servidor no devolvió una confirmación válida. Recupera el resultado de la operación.",
       );
     result = receipt;
+    window.dispatchEvent(new Event('cronox:statistics-refresh'));
+    try { localStorage.setItem('cronox:statistics-revision', Date.now() + ':' + crypto.randomUUID()); } catch {}
     attempt = null;
     busy = false;
     stop();

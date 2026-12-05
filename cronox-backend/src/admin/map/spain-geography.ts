@@ -80,7 +80,7 @@ export const PROVINCES = rows.map(([name, aliases, region], index) => ({
   aliases: [name, ...aliases.split('|')].filter(Boolean),
   regionId: String(region).padStart(2, '0'),
 }));
-const fold = (value: unknown) =>
+export const fold = (value: unknown) =>
   typeof value === 'string'
     ? value
         .trim()
@@ -92,7 +92,7 @@ const fold = (value: unknown) =>
 const names = new Map(
   PROVINCES.flatMap((p) => p.aliases.map((alias) => [fold(alias), p] as const)),
 );
-const regionNames = new Map(REGIONS.map((r) => [fold(r.name), r]));
+export const regionNames = new Map(REGIONS.map((r) => [fold(r.name), r]));
 for (const [alias, id] of [
   ['Catalunya', '09'],
   ['Euskadi', '16'],
@@ -102,7 +102,7 @@ for (const [alias, id] of [
   regionNames.set(fold(alias), REGIONS.find((r) => r.id === id)!);
 // ICU's country names are local data; this performs no network lookup. Unknown
 // free text is not evidence of a foreign country (e.g. "N/A" or "desconocido").
-const countryNames = new Map<string, string>();
+export const countryNames = new Map<string, string>();
 const countryLabels = ['es', 'en', 'fr', 'de', 'pt', 'it'].map(
   (locale) =>
     new Intl.DisplayNames([locale], { type: 'region', fallback: 'none' }),
@@ -171,10 +171,11 @@ export function classifyShipping(value: unknown): Location {
     .map((v) => regionNames.get(v))
     .filter(Boolean);
   const community = communities[0];
-  // Postal codes remain strings. Numeric legacy values are not padded or guessed.
+  // Keep leading zeros in strings. Only intact five-digit numeric values can
+  // be converted losslessly; never pad a number that may have lost its zero.
   const zips = [a.zip, a.postalCode, a.postal_code]
     .filter((v) => v !== undefined && v !== null && v !== '')
-    .map((v) => (typeof v === 'string' ? v.trim() : 'invalid'));
+    .map((v) => (typeof v === 'string' ? v.trim() : typeof v === 'number' && Number.isSafeInteger(v) && v >= 10000 && v <= 99999 ? String(v) : 'invalid'));
   const valid = zips.filter(
     (z) => /^(0[1-9]|[1-4][0-9]|5[0-2])\d{3}$/.test(z) && z.slice(2) !== '000',
   );
@@ -184,7 +185,6 @@ export function classifyShipping(value: unknown): Location {
   const province = recognized.find(Boolean);
   const conflict =
     new Set(zips).size > 1 ||
-    (provinces.some((p) => !names.has(p) && !regionNames.has(p)) && !!postal) ||
     recognized.some((p) => p && p.id !== (postal ?? province)?.id);
   const uncertain = (reason: string): Location => ({
     group: spanish && !foreign ? 'unknownSpain' : 'unresolved',
@@ -228,5 +228,6 @@ export function classifyShipping(value: unknown): Location {
     group: 'identified',
     provinceId: resolved.id,
     regionId: resolved.regionId,
+    ...(postal && provinces.some(p => !names.has(p) && !regionNames.has(p)) ? { reason: 'Provincia resuelta por código postal; texto provincial no reconocido' } : {}),
   };
 }

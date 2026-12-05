@@ -55,6 +55,7 @@ export type FinanceLine = {
   financialSnapshot?: { unitCostCents: number | null; productName: string; imageUrl: string | null; lotCosts?: FrozenLotCost[] | null } | null;
 };
 export type FinanceOrder = {
+  paymentMethod?: string | null;
   afterSales?: {occurredAt:Date;refundCents:number;lines:import('../points/point-calculations').PointDelta[]}[];
   excludedFromStatistics?: boolean;
   historicalQualified?: boolean;
@@ -80,6 +81,18 @@ function add(target: Amounts, revenue: number | null, cost: number | null, sold:
   target.unitsSold += sold;
   target.unitsReturned += returned;
   for (const value of Object.values(target)) if (typeof value === 'number' && !Number.isSafeInteger(value)) throw new Error('El total supera la precisión monetaria admitida.');
+}
+
+// One confirmed sale, regardless of lines, stock rows or repeated provider events.
+export function financePaymentDate(order: FinanceOrder, events: FinanceEvent[]): Date | null {
+  if (!countsInStatistics(order)) return null;
+  const success = events.filter(e => !!order.providerRef && e.paymentIntentId === order.providerRef && e.type === 'payment_intent.succeeded')
+    .sort((a,b) => +a.occurredAt - +b.occurredAt || a.id.localeCompare(b.id))[0];
+  if (!(order.historicalQualified === true || success || order.paidAt ||
+    (order.source === 'IN_PERSON_ADMIN' && order.purchasedAt && order.voidedAt) ||
+    ['PAID','PROCESSING','SHIPPED','DELIVERED','REFUNDED','DISPUTED'].includes(order.status))) return null;
+  return order.source === 'IN_PERSON_ADMIN' ? order.purchasedAt ?? order.createdAt
+    : order.paidAt ?? success?.occurredAt ?? order.purchasedAt ?? order.createdAt;
 }
 
 export function calculateFinance(orders: FinanceOrder[], events: FinanceEvent[], from: string, to: string, aggregation: 'days' | 'months', collectBuckets = true) {
@@ -117,13 +130,10 @@ export function calculateFinance(orders: FinanceOrder[], events: FinanceEvent[],
   for (const order of orders) {
     operationId = order.id;
     if (!countsInStatistics(order)) continue;
-    const manual = order.source === 'IN_PERSON_ADMIN';
     const ledger = [...(byPayment.get(order.providerRef ?? '') ?? [])].sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime() || (a.refundCumulativeCents ?? 0) - (b.refundCumulativeCents ?? 0) || a.id.localeCompare(b.id));
     const success = ledger.find(e => e.type === 'payment_intent.succeeded');
-    const paidStatuses = ['PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'REFUNDED', 'DISPUTED'];
-    const qualifying = order.historicalQualified === true || !!success || !!order.paidAt || (order.source === 'IN_PERSON_ADMIN' && !!order.purchasedAt) || paidStatuses.includes(order.status);
-    if (!qualifying) continue;
-    const paidAt = manual ? order.purchasedAt ?? order.createdAt : order.paidAt ?? success?.occurredAt ?? order.purchasedAt ?? order.createdAt;
+    const paidAt = financePaymentDate(order, ledger);
+    if (!paidAt) continue;
     if (!order.paidAt && !success && !order.purchasedAt && madridDate(paidAt) >= from && madridDate(paidAt) <= to) warnings.add('Ventas antiguas sin fecha de cobro registrada: se usa la fecha de creación del pedido confirmado.');
     const lines = [...order.items].sort((a, b) => a.id - b.id);
     const gross = lines.map(line => cents(line.lineTotal));

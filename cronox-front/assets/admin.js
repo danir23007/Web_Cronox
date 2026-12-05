@@ -289,6 +289,8 @@
   const renderedProducts = new Map();
   let codesCache = [];
   const codesStatusUpdating = new Set();
+  let pendingCodeDeletion = null;
+  let codesLoadVersion = 0;
   let productSearchTimeout = null;
   let categoryStatusTimeout = null;
   let codeSearchTimeout = null;
@@ -2377,6 +2379,8 @@
       updateRequestBadges(extractPendingCounts(data));
     } catch (error) {
       console.warn('[ADMIN] No se pudieron actualizar los badges de solicitudes', error);
+    } finally {
+      if (!document.hidden) window.dispatchEvent(new Event('cronox:statistics-refresh'));
     }
   };
 
@@ -3794,6 +3798,7 @@
   };
 
   const fetchCodes = async () => {
+    const loadVersion = ++codesLoadVersion;
     if (!codesBody) return;
     if (!canAccess('promoCodes')) {
       showModuleError({
@@ -3819,6 +3824,7 @@
     };
     try {
       const data = await window.CRONOX_API?.admin?.listPromoCodes(query);
+      if (loadVersion !== codesLoadVersion) return;
       const items = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
       const meta = data?.meta || {};
       codesState.page = Number(meta.page) || 1;
@@ -3909,9 +3915,10 @@
               </div>
             </td>
             <td>
-              <div class="actions">
+              <div class="actions code-actions">
                 <button class="btn" data-edit-code="${codeId}">Editar</button>
                 <button class="btn${code.isActive ? ' danger' : ''}" data-toggle-code="${codeId}">${code.isActive ? 'Desactivar' : 'Activar'}</button>
+                <button class="btn danger" type="button" data-delete-code="${codeId}">Eliminar</button>
               </div>
             </td>
           </tr>
@@ -4045,6 +4052,80 @@
     }
   };
 
+  const deleteCodeModal = $('#deleteCodeModal');
+  const deleteCodeConfirm = $('#deleteCodeConfirm');
+  const deleteCodeCancel = $('#deleteCodeCancel');
+  const closeDeleteCode = () => {
+    if (pendingCodeDeletion?.busy) return;
+    toggleModal(deleteCodeModal, false);
+    pendingCodeDeletion?.button?.focus();
+    pendingCodeDeletion = null;
+  };
+  const openDeleteCode = (id, button) => {
+    if (!canAccess('promoCodes') || codesStatusUpdating.has(id) || pendingCodeDeletion) return;
+    const code = codesCache.find(item => item.id === id);
+    if (!code) return;
+    pendingCodeDeletion = { id, code: code.code, button, busy: false };
+    $('#deleteCodeDescription').textContent = `¿Quieres eliminar el código ${code.code}? Dejará de estar disponible y no podrá utilizarse en nuevas compras`;
+    $('#deleteCodeError').textContent = '';
+    deleteCodeConfirm.disabled = false;
+    deleteCodeCancel.disabled = false;
+    deleteCodeConfirm.textContent = 'Eliminar';
+    toggleModal(deleteCodeModal, true);
+    deleteCodeCancel.focus();
+  };
+  const confirmDeleteCode = async () => {
+    const pending = pendingCodeDeletion;
+    if (!pending || pending.busy || codesStatusUpdating.has(pending.id)) return;
+    pending.busy = true;
+    codesStatusUpdating.add(pending.id);
+    ++codesLoadVersion;
+    const row = pending.button.closest('tr');
+    row?.querySelectorAll('button').forEach(button => { button.disabled = true; });
+    deleteCodeConfirm.disabled = true;
+    deleteCodeCancel.disabled = true;
+    deleteCodeConfirm.textContent = 'Eliminando…';
+    $('#deleteCodeError').textContent = '';
+    try {
+      await window.CRONOX_API.admin.deletePromoCode(pending.id);
+      row?.remove();
+      codesCache = codesCache.filter(item => item.id !== pending.id);
+      codesState.total = Math.max(0, codesState.total - 1);
+      if (!codesCache.length && codesState.page > 1) codesState.page--;
+      pending.busy = false;
+      closeDeleteCode();
+      clearTimeout(codeSearchTimeout);
+      codesState.search = (codeSearch?.value || '').trim();
+      codesState.isActive = codeStatusFilter?.value || '';
+      $('#codeSearch')?.focus();
+      await fetchCodes();
+      showToast(`Código ${pending.code} eliminado.`, 'success', 'Códigos');
+    } catch (error) {
+      const message = error?.message || 'No se pudo eliminar el código. Inténtalo de nuevo.';
+      $('#deleteCodeError').textContent = message;
+      setScopedMessage(codesMessage, message, 'error');
+      showToast(message, 'error', 'Códigos');
+      pending.busy = false;
+      deleteCodeConfirm.disabled = false;
+      deleteCodeCancel.disabled = false;
+      deleteCodeConfirm.textContent = 'Eliminar';
+      row?.querySelectorAll('button').forEach(button => { button.disabled = false; });
+    } finally { codesStatusUpdating.delete(pending.id); }
+  };
+  deleteCodeCancel?.addEventListener('click', closeDeleteCode);
+  deleteCodeConfirm?.addEventListener('click', confirmDeleteCode);
+  deleteCodeModal?.addEventListener('click', event => { if (event.target === deleteCodeModal) closeDeleteCode(); });
+  document.addEventListener('keydown', event => {
+    if (!deleteCodeModal?.classList.contains('show')) return;
+    if (event.key === 'Escape') { event.preventDefault(); closeDeleteCode(); }
+    if (event.key === 'Tab') {
+      const buttons = [...deleteCodeModal.querySelectorAll('button:not([disabled])')];
+      if (!buttons.length) { event.preventDefault(); return; }
+      if (event.shiftKey && document.activeElement === buttons[0]) { event.preventDefault(); buttons.at(-1).focus(); }
+      if (!event.shiftKey && document.activeElement === buttons.at(-1)) { event.preventDefault(); buttons[0].focus(); }
+    }
+  });
+
   const onCodesTableClick = (event) => {
     const target = event.target;
     if (!(target instanceof HTMLElement)) return;
@@ -4052,6 +4133,9 @@
       fetchCodes();
       return;
     }
+    const deleteId = target.dataset.deleteCode;
+    if (deleteId) { openDeleteCode(Number(deleteId), target); return; }
+    if (codesStatusUpdating.has(Number(target.dataset.editCode || target.dataset.toggleCode))) return;
     const editId = target.dataset.editCode;
     const toggleId = target.dataset.toggleCode;
     if (editId) {

@@ -260,7 +260,24 @@ export class OrdersService {
     return policy.blocked ? [{ OR: [{ promoCodeId: { not: null } }, { promoCodeCode: { not: null } }, { discountCents: { gt: 0 } }] }] : [];
   }
 
+  private async deletedPromoSnapshots(client: PrismaClientOrTx = this.prisma): Promise<Prisma.CheckoutSnapshotWhereInput[]> {
+    const deleted = await client.promoCode.findMany({ where: { deletedAt: { not: null } }, select: { id: true, code: true } });
+    return deleted.length ? [{ OR: [
+      { promoCodeId: { in: deleted.map(code => code.id) } },
+      { promoCodeCode: { in: deleted.map(code => code.code) } },
+    ] }] : [];
+  }
+
   private async assertSnapshotPromoAllowed(snapshot: { promoCodeId?: number | null; promoCodeCode?: string | null; discountCents?: number }, client: any = this.prisma) {
+    if (snapshot.promoCodeId || snapshot.promoCodeCode) {
+      const deleted = await client.promoCode.findFirst({ where: {
+        OR: [
+          ...(snapshot.promoCodeId ? [{ id: snapshot.promoCodeId }] : []),
+          ...(snapshot.promoCodeCode ? [{ code: snapshot.promoCodeCode }] : []),
+        ], deletedAt: { not: null },
+      }, select: { deletedAt: true } });
+      if (deleted?.deletedAt) throw new ConflictException({ code: 'PROMO_DELETED', message: 'El código se ha eliminado. Revisa tu compra sin este descuento.' });
+    }
     if (hasSnapshotPromo(snapshot) && (await blackFridayDiscountPolicy(client)).blocked)
       throw new ConflictException({ code: 'PROMO_BLACK_FRIDAY', message: BLACK_FRIDAY_PROMO_MESSAGE });
   }
@@ -723,6 +740,9 @@ export class OrdersService {
         if (preview.appliedPromo?.promoId) {
           if ((await blackFridayDiscountPolicy(tx)).blocked) throw new BadRequestException({ code: 'PROMO_BLACK_FRIDAY', message: BLACK_FRIDAY_PROMO_MESSAGE });
           await lockWelcomeBenefit(tx, resolvedOwner.customerEmail);
+          // Serialize new reservations with deletion. A tombstone committed
+          // first is rejected; a reservation committed first is reconciled.
+          await tx.$queryRaw`SELECT id FROM "PromoCode" WHERE id = ${preview.appliedPromo.promoId} FOR SHARE`;
           const promo = await tx.promoCode.findUniqueOrThrow({ where: { id: preview.appliedPromo.promoId } });
           const valid = await this.validatePromoAvailability(promo, { userId: resolvedOwner.userId ?? undefined, customerEmail: resolvedOwner.customerEmail, client: tx });
           if (!valid.valid) throw new BadRequestException(valid.message);
@@ -1105,12 +1125,16 @@ export class OrdersService {
     }
   }
 
-  async getOwnedBankTransferSnapshot(owner: CheckoutOwner, paymentIntentId: string) {
+  async getOwnedBankTransferSnapshot(owner: CheckoutOwner, paymentIntentId: string, allowDeletedPromo = false) {
     const snapshot = await this.prisma.checkoutSnapshot.findFirst({
       where: { ...this.snapshotOwnerWhere(owner), stripePaymentIntentId: paymentIntentId },
       include: { items: true, order: true },
     });
     if (!snapshot) throw new NotFoundException('BANK_TRANSFER_NOT_FOUND');
+    // Bank begin/resume and pending instructions must not bypass deletion.
+    // Cancellation may still read the snapshot; paid history remains readable.
+    if (!allowDeletedPromo && ACTIVE_CHECKOUT_SNAPSHOT_STATUSES.includes(snapshot.status))
+      await this.assertSnapshotPromoAllowed(snapshot);
     return snapshot;
   }
 
@@ -1194,6 +1218,7 @@ export class OrdersService {
       await tx.checkoutSnapshot.update({ where: { id: ref.id }, data: { updatedAt: new Date() } });
       const snapshot = await tx.checkoutSnapshot.findUniqueOrThrow({ where: { id: ref.id }, include: { items: true } });
       if (!ACTIVE_CHECKOUT_SNAPSHOT_STATUSES.includes(snapshot.status) || snapshot.reservationPhase === 'RECONCILING') throw new ConflictException('CHECKOUT_RESERVATION_RECONCILING');
+      await this.assertSnapshotPromoAllowed(snapshot, tx);
       // Departures and heartbeats cannot touch a protected deadline.
       if (snapshot.paymentStartedAt) return this.reservationResponse(snapshot, tx);
       const now = new Date();
@@ -1258,9 +1283,10 @@ export class OrdersService {
 
   async claimCheckoutExpiry(id: string) {
     const policy = await blackFridayDiscountPolicy(this.prisma);
+    const deletedPromos = await this.deletedPromoSnapshots();
     return this.prisma.$transaction(async tx => {
       const claimed = await tx.checkoutSnapshot.updateMany({ where: {
-        id, AND: [{ OR: [{ expiresAt: { lte: new Date() } }, ...this.blockedPromoSnapshots(policy)] }], status: { in: EXPIRABLE_CHECKOUT_SNAPSHOT_STATUSES },
+        id, AND: [{ OR: [{ expiresAt: { lte: new Date() } }, ...this.blockedPromoSnapshots(policy), ...deletedPromos] }], status: { in: EXPIRABLE_CHECKOUT_SNAPSHOT_STATUSES },
         OR: [{ orderId: null }, { status: 'BANK_TRANSFER_PENDING' }],
       }, data: { reservationPhase: 'RECONCILING' } });
       return claimed.count ? tx.checkoutSnapshot.findUnique({ where: { id }, include: { items: true } }) : null;
@@ -1390,11 +1416,12 @@ export class OrdersService {
     limit = 100,
   ): Promise<Array<{ id: string; stripePaymentIntentId: string | null }>> {
     const policy = await blackFridayDiscountPolicy(this.prisma);
+    const deletedPromos = await this.deletedPromoSnapshots();
     return this.prisma.checkoutSnapshot.findMany({
       where: {
         OR: [{ orderId: null }, { status: 'BANK_TRANSFER_PENDING' }],
         AND: [
-          { OR: [{ expiresAt: { lte: new Date() } }, ...this.blockedPromoSnapshots(policy)] },
+          { OR: [{ expiresAt: { lte: new Date() } }, ...this.blockedPromoSnapshots(policy), ...deletedPromos] },
           { OR: [{ reservationRetryAt: null }, { reservationRetryAt: { lte: new Date() } }] },
         ],
         status: { in: EXPIRABLE_CHECKOUT_SNAPSHOT_STATUSES },
@@ -2995,6 +3022,7 @@ export class OrdersService {
         startsAt: true,
         expiresAt: true,
         isActive: true,
+        deletedAt: true,
         singleUsePerUser: true,
         ownerUserId: true,
         ownerEmail: true,
@@ -3073,6 +3101,7 @@ export class OrdersService {
 
   private async validatePromoAvailability(
     promo: {
+      deletedAt?: Date | null;
       id: number;
       code?: string;
       startsAt: Date | null;
@@ -3093,6 +3122,8 @@ export class OrdersService {
     } = {},
   ): Promise<{ valid: boolean; message?: string }> {
     const now = new Date();
+
+    if (promo.deletedAt) return { valid: false, message: 'Código no disponible' };
 
     if (promo.firstOrderOnly) {
       const client = options.client ?? this.prisma;
@@ -3603,6 +3634,7 @@ export class OrdersService {
         startsAt: true,
         expiresAt: true,
         isActive: true,
+        deletedAt: true,
         singleUsePerUser: true,
         ownerUserId: true,
         ownerEmail: true,
@@ -3621,7 +3653,9 @@ export class OrdersService {
       const benefit = await tx.accountWelcomeBenefit.findUnique({ where: { promoCodeId: promo.id } });
       if (benefit && (!benefit.sentAt || !order.paidAt || order.paidAt < benefit.sentAt || order.id === benefit.originOrderId)) throw new BadRequestException('WELCOME_PAYMENT_BEFORE_SEND');
     }
-    const validation = await this.validatePromoAvailability(promo, {
+    // A verified payment can win Stripe cancellation. Preserve its authorized
+    // discount and usage even when deletion occurred before webhook delivery.
+    const validation = promo.deletedAt ? { valid: true } : await this.validatePromoAvailability(promo, {
       userId: order.userId ?? undefined,
       client: tx,
       excludeOrderId: order.id,

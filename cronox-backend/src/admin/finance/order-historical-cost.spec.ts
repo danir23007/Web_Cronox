@@ -28,7 +28,7 @@ describe('orders with empty opening allocation costs',()=>{
   });
   it('uses the shared projection through the archived Finance service',async()=>{
     const f=fixture();
-    Object.assign(f.db,{pointSale:{findMany:async()=>[]},pointEntry:{findMany:async()=>[]},salePoint:{findMany:async()=>[]},financeArchive:{findMany:async({where,select}:any)=>select?[{currency:'EUR'}]:where.orderId.gt===0?[{orderId:901,snapshot:f.order}]:[]},financeEventArchive:{findMany:async()=>[]},financeStockArchive:{findMany:async()=>[]}});
+    Object.assign(f.db,{order:{findMany:async()=>[]},pointSale:{findMany:async()=>[]},pointEntry:{findMany:async()=>[]},salePoint:{findMany:async()=>[]},financeArchive:{findMany:async({where,select}:any)=>select?[{currency:'EUR'}]:where.orderId.gt===0?[{orderId:901,snapshot:f.order}]:[]},financeEventArchive:{findMany:async()=>[]},financeStockArchive:{findMany:async()=>[]}});
     const service=new AdminFinanceService({$transaction:(work:any)=>work(f.db)} as any);
     const r=await service.getReport(Object.assign(new FinanceQuery(),{from:'2026-10-18',to:'2026-11-16'}));
     expect(r.totals).toMatchObject({revenueCents:3000,costCents:1375,profitCents:1625,unitsSold:1});expect(r.salesCount).toBe(1);expect(r.warnings).toEqual([]);

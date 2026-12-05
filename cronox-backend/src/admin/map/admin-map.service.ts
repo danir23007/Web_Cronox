@@ -1,6 +1,6 @@
 import { applyOrderHistoricalCosts } from '../finance/order-historical-cost';
 import { countsInStatistics } from '../../common/statistics-eligibility';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
@@ -11,11 +11,15 @@ import {
 } from '../finance/financial-calculations';
 import type { MapQuery } from './admin-map.controller';
 import { archiveUtcDate } from '../finance/historical-cost';
-import { classifyShipping, PROVINCES, REGIONS } from './spain-geography';
+import { PROVINCES, REGIONS } from './spain-geography';
 import { pointLedger, pointOrderIds } from '../points/point-report';
 import { pointLocation } from '../points/point-geography';
 import { calculatePoints } from '../points/point-calculations';
 import { mergePartialAmounts } from '../points/point-partial-cost';
+import { attachAfterSales } from '../register/after-sale-finance';
+import { manualTerritory, resolveOrderTerritory } from './order-territory';
+import { financePeriodCandidates } from '../finance/finance-period-candidates';
+import { territoryOnlyWrite } from './territory-only-write';
 
 export type MapAmounts = {
   orders: number;
@@ -61,6 +65,23 @@ export function mapOrderAmounts(order: FinanceOrder, events: FinanceEvent[], fro
 export class AdminMapService {
   constructor(private readonly prisma: PrismaService) {}
 
+  async correctTerritory(orderId: number, input: { revision:number;group:string;provinceId?:string }, actorId:number) {
+    const territory = manualTerritory(input.group,input.provinceId);
+    return this.prisma.$transaction(tx => territoryOnlyWrite(tx,[orderId],async()=>{
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(73421,${orderId}::int)`;
+      const archive = await tx.financeArchive.findUnique({where:{orderId}});
+      if (!archive) throw new NotFoundException('Venta no encontrada en el histórico.');
+      if (archive.revision !== input.revision) throw new ConflictException('La venta cambió. Recarga antes de corregir.');
+      const snapshot=archive.snapshot as Record<string,any>;
+      if (snapshot.source !== 'ONLINE') throw new BadRequestException('Las ventas físicas se asignan por el punto de venta.');
+      const next={...snapshot,shippingTerritory:territory};
+      await tx.financeArchive.update({where:{orderId},data:{snapshot:next,revision:{increment:1}}});
+      await tx.financeArchiveRevision.create({data:{orderId,revision:archive.revision+1,snapshot:next}});
+      await tx.auditLog.create({data:{actorId,action:'ORDER_TERRITORY_CORRECTED',metadata:{orderId,before:snapshot.shippingTerritory??null,after:territory}}});
+      return {orderId,revision:archive.revision+1,territory};
+    }),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable,timeout:15000});
+  }
+
   async getReport(query: MapQuery) {
     validateRange(query.from, query.to);
     const division = query.division ?? 'provinces';
@@ -90,13 +111,13 @@ export class AdminMapService {
         const groups = [
           {
             id: 'unknownSpain',
-            name: 'España sin ubicación identificada',
+            name: 'Sin asignar · España',
             ...empty(),
           },
           { id: 'foreign', name: 'Fuera de España', ...empty() },
           {
             id: 'unresolved',
-            name: 'País sin identificar o contradictorio',
+            name: 'Sin asignar · País sin identificar o contradictorio',
             ...empty(),
           },
         ];
@@ -122,22 +143,21 @@ export class AdminMapService {
           pointId?: string;
           pointName?:string;
           source?:'order'|'point';
+          territorialReason?:string;
+          territoryRevision?:number;
         }[] = [];
         let cursor = 0,
           detailCount = 0,
           grossUnits = 0,
           returnedUnits = 0;
         const linkedOrders=await pointOrderIds(tx);
+        const periodCandidates=await financePeriodCandidates(tx,query.from,query.to);
         while (true) {
           const batch = await tx.financeArchive.findMany({
             where: {
               currency: 'EUR',
               orderId: { gt: cursor },
-              paidDate: { lte: new Date(query.to) },
-              OR: [
-                { lastDate: { gte: new Date(query.from) } },
-                { uncertain: true },
-              ],
+              ...periodCandidates,
             },
             orderBy: { orderId: 'asc' },
             take: 200,
@@ -182,8 +202,10 @@ export class AdminMapService {
             });
             movements.set(row.orderId, list);
           }
+          const afterSales=await attachAfterSales(tx,batch.map(row=>({...row.snapshot as unknown as FinanceOrder})),[...events.values()].flat());
+          const adjustedOrders=new Map(afterSales.orders.map(order=>[order.id,order]));
           for (const row of batch) {
-            const order = { ...(row.snapshot as unknown as FinanceOrder) };
+            const order = adjustedOrders.get(row.orderId)!;
             if (!countsInStatistics(order) || linkedOrders.has(row.orderId)) continue;
             for (const key of [
               'paidAt',
@@ -193,7 +215,7 @@ export class AdminMapService {
             ] as const)
               if (order[key]) order[key] = archiveUtcDate(order[key]);
             order.stockMovements = movements.get(row.orderId) ?? [];
-            const ledger = events.get(row.providerRef ?? '') ?? [];
+            const ledger = afterSales.events.filter(event=>event.paymentIntentId===row.providerRef);
             const value=mapOrderAmounts(await applyOrderHistoricalCosts(tx,order),ledger,query.from,query.to);
             if('excluded' in value)continue;
             financePeriod.revenueCents=financePeriod.revenueCents===null||value.amount.revenueCents===null?null:financePeriod.revenueCents+value.amount.revenueCents;
@@ -203,7 +225,7 @@ export class AdminMapService {
             value.warnings.forEach((w) => {
               if (warnings.size < 20) warnings.add(w);
             });
-            const location = classifyShipping(shipping.get(row.orderId));
+            const location = resolveOrderTerritory(row.snapshot as Record<string,any>,shipping.get(row.orderId));
             if (location.reason) warnings.add(location.reason);
             addAmounts(total, value.amount);
             grossUnits += value.grossUnits;
@@ -247,6 +269,8 @@ export class AdminMapService {
                   revenueCents: value.amount.revenueCents,
                   available: shipping.has(row.orderId),
                   profitCents:value.amount.profitCents,costCents:value.amount.costCents,source:'order',
+                  territorialReason:location.reason,
+                  territoryRevision:order.source==='ONLINE'?row.revision:undefined,
                 });
               detailCount++;
             }
